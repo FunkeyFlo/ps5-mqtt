@@ -1,3 +1,4 @@
+import { spawnSync } from "child_process"
 import createDebugger from "debug"
 import path from "path"
 import sh from "shelljs"
@@ -147,6 +148,35 @@ export class PlayactorKilledError extends Error {
   }
 }
 
+/**
+ * Kill any `playactor standby|wake` still running against `ip`.
+ *
+ * shelljs kills only its own helper on a timeout, so the playactor it started
+ * is orphaned and keeps running. `playactor standby` has no deadline once its
+ * session is open (it waits for the console to close the socket), so an
+ * orphan holds the console's single Remote Play control session until the
+ * add-on's container is restarted. The console then answers every later
+ * attempt with `403: Other Error` (control session rejected) and finally
+ * `403: Remote is already in use`, which is why only restarting the add-on
+ * helped. https://github.com/FunkeyFlo/ps5-mqtt/issues/717
+ *
+ * Power commands are serialized and `check` is a different sub-command, so
+ * nothing legitimate matches. The `[p]` keeps pkill from matching itself.
+ */
+export const reapOrphanedPowerCommands = (ip: string): void => {
+  if (!/^[0-9a-fA-F:.]+$/.test(ip)) {
+    return
+  }
+  const result = spawnSync(
+    "pkill",
+    ["-f", `[p]layactor (standby|wake) --ip ${ip}( |$)`],
+    { stdio: "ignore" },
+  )
+  if (result.status === 0) {
+    debug(`killed orphaned playactor power command(s) for ${ip}`)
+  }
+}
+
 const delayMillis = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -247,6 +277,7 @@ export function createPlayactorClient({
     const maxAttempts = standbyRetryDelaysMs.length + 1
     for (let attempt = 1; ; attempt++) {
       const startedAt = Date.now()
+      reapOrphanedPowerCommands(ip)
       try {
         await runPowerCommand(
           buildStandbyCommand(ip),
@@ -282,6 +313,7 @@ export function createPlayactorClient({
     wake(ip: string): Promise<void> {
       return serialized(async () => {
         lastWakeAt.set(ip, Date.now())
+        reapOrphanedPowerCommands(ip)
         await runPowerCommand(
           buildWakeCommand(ip),
           WAKE_SHELLJS_TIMEOUT_MS,
