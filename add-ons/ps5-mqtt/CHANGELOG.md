@@ -1,3 +1,8 @@
+## 1.9.5 - 2026-12-10
+
+## What’s changed
+- fix(server): reap orphaned playactor power commands before standby and wake @andrew-codes (#718)
+
 ## 1.9.4 - 2026-11-27
 
 ## What’s changed
