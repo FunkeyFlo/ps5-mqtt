@@ -12,7 +12,9 @@ import {
 } from "../client"
 
 jest.mock("shelljs")
-jest.mock("child_process", () => ({ spawnSync: jest.fn(() => ({ status: 1 })) }))
+jest.mock("child_process", () => ({
+  spawnSync: jest.fn(() => ({ status: 1 })),
+}))
 
 const mockSpawnSync = jest.mocked(spawnSync)
 
@@ -245,9 +247,7 @@ describe("PlayactorClient", () => {
     })
 
     test("kills leftover processes before a wake", async () => {
-      await expect(client.wake(IP)).rejects.toBeInstanceOf(
-        WakeUnconfirmedError,
-      )
+      await expect(client.wake(IP)).rejects.toBeInstanceOf(WakeUnconfirmedError)
 
       expect(callOrder).toEqual(["reap:pkill", "exec:wake"])
     })
