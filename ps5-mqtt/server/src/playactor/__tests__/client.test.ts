@@ -1,3 +1,4 @@
+import { spawnSync } from "child_process"
 import lodash from "lodash"
 import sh from "shelljs"
 
@@ -11,6 +12,9 @@ import {
 } from "../client"
 
 jest.mock("shelljs")
+jest.mock("child_process", () => ({ spawnSync: jest.fn(() => ({ status: 1 })) }))
+
+const mockSpawnSync = jest.mocked(spawnSync)
 
 const mockExec = jest.mocked(sh.exec)
 
@@ -195,6 +199,63 @@ describe("PlayactorClient", () => {
       await expect(fastClient.standby(IP)).rejects.toBeInstanceOf(
         PlayactorKilledError,
       )
+    })
+  })
+
+  // https://github.com/FunkeyFlo/ps5-mqtt/issues/717
+  // A standby that is killed by the shelljs timeout leaves playactor running,
+  // and it keeps the console's only Remote Play control session. Every later
+  // attempt is then rejected with 403 until the add-on is restarted.
+  describe("orphaned playactor power commands", () => {
+    const callOrder: string[] = []
+
+    beforeEach(() => {
+      callOrder.length = 0
+      mockSpawnSync.mockImplementation(((cmd: string) => {
+        callOrder.push(`reap:${cmd}`)
+        return { status: 0 }
+      }) as unknown as typeof spawnSync)
+      mockExec.mockImplementation(((cmd: string) => {
+        callOrder.push(`exec:${cmd.split(" ")[1]}`)
+        return execResult({ code: 1, stdout: "", stderr: "" })
+      }) as unknown as typeof sh.exec)
+    })
+
+    test("kills leftover standby/wake processes before every standby attempt", async () => {
+      const retryClient = createPlayactorClient({
+        credentialStoragePath: CREDENTIAL_PATH,
+        standbyRetryDelaysMs: [0],
+      })
+
+      await expect(retryClient.standby(IP)).rejects.toBeInstanceOf(
+        PlayactorKilledError,
+      )
+
+      expect(callOrder).toEqual([
+        "reap:pkill",
+        "exec:standby",
+        "reap:pkill",
+        "exec:standby",
+      ])
+      expect(mockSpawnSync).toHaveBeenCalledWith(
+        "pkill",
+        ["-f", `[p]layactor (standby|wake) --ip ${IP}( |$)`],
+        expect.anything(),
+      )
+    })
+
+    test("kills leftover processes before a wake", async () => {
+      await expect(client.wake(IP)).rejects.toBeInstanceOf(
+        WakeUnconfirmedError,
+      )
+
+      expect(callOrder).toEqual(["reap:pkill", "exec:wake"])
+    })
+
+    test("does not pass an address that is not an IP to pkill", async () => {
+      await expect(client.wake("1.2.3.4; rm -rf /")).rejects.toBeDefined()
+
+      expect(mockSpawnSync).not.toHaveBeenCalled()
     })
   })
 
