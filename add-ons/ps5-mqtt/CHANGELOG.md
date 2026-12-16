@@ -1,3 +1,8 @@
+## 1.9.6 - 2026-12-16
+
+## What’s changed
+- fix(add-on): run the server's own playactor so refused turn-offs retry @andrew-codes (#720)
+
 ## 1.9.5 - 2026-12-10
 
 ## What’s changed
