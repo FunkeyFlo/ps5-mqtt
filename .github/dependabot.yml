@@ -16,6 +16,11 @@ updates:
       # The wildcard covers the /autolabeler subfolder in the dependency name.
       - dependency-name: "release-drafter/release-drafter*"
       - dependency-name: "mheap/github-action-required-labels"
+      # allow also filters security updates, but its update-types never does.
+      # This rule lets every other action keep getting vulnerability fixes, at
+      # the cost of patch updates for those on full version tags.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-patch"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
