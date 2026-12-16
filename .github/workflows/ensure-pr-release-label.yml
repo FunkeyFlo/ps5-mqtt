@@ -5,8 +5,11 @@ name: PR release label
 on:
   # A fork's pull request needs pull_request_target: a plain pull_request run
   # gets a read-only token and cannot add a label. GitHub blocks this event in
-  # public repositories unless an Actions policy allows it for this file
-  # (Settings > Actions > Policies). It stays safe only while this file:
+  # public repositories until an Actions policy exists for it, and then stops
+  # blocking it for every other file too. So the repository needs two policies
+  # (Settings > Actions > Policies): one that allows it for this file, and one
+  # that leaves it out of the allowed events for all other files.
+  # It stays safe only while this file:
   #   - never checks out, builds or runs anything from the pull request
   #   - never puts its title, body, branch or labels into a run: script
   #   - pins every action to a full commit
