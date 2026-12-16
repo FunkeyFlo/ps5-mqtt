@@ -6,3 +6,23 @@ updates:
       - ./ps5-mqtt/*
     schedule:
       interval: "weekly"
+  # The labelling workflow runs on pull_request_target, so its actions are pinned
+  # to commits. Updates wait a week and stay within the reviewed major version.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    allow:
+      # The wildcard covers the /autolabeler subfolder in the dependency name.
+      - dependency-name: "release-drafter/release-drafter*"
+      - dependency-name: "mheap/github-action-required-labels"
+      # allow also filters security updates, but its update-types never does.
+      # This rule lets every other action keep getting vulnerability fixes, at
+      # the cost of patch updates for those on full version tags.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    cooldown:
+      default-days: 7

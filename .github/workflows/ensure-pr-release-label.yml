@@ -3,9 +3,17 @@ name: PR release label
 
 # yamllint disable-line rule:truthy
 on:
-  # pull_request_target (not pull_request) so the autolabeler has a writable
-  # token on fork PRs too. Safe: this workflow never checks out or runs PR code.
-  pull_request_target:
+  # A fork's pull request needs pull_request_target: a plain pull_request run
+  # gets a read-only token and cannot add a label. GitHub blocks this event in
+  # public repositories until an Actions policy exists for it, and then stops
+  # blocking it for every other file too. So the repository needs two policies
+  # (Settings > Actions > Policies): one that allows it for this file, and one
+  # that leaves it out of the allowed events for all other files.
+  # It stays safe only while this file:
+  #   - never checks out, builds or runs anything from the pull request
+  #   - never puts its title, body, branch or labels into a run: script
+  #   - pins every action to a full commit
+  pull_request_target: # zizmor: ignore[dangerous-triggers] no PR code runs here
     types:
       - opened
       - reopened
@@ -14,32 +22,33 @@ on:
       - labeled
       - unlabeled
 
-permissions:
-  contents: read
+# Nothing by default; each job asks for what it uses.
+permissions: {}
 
 jobs:
   autolabel:
     name: 🏷 Auto-label from release-drafter config
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      contents: read
-      pull-requests: write
+      contents: read # read .github/release-drafter.yml from main
+      pull-requests: write # add the label
     steps:
       - name: 🏷 Apply autolabeler rules
-        uses: release-drafter/release-drafter/autolabeler@v7
+        uses: release-drafter/release-drafter/autolabeler@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
         with:
           config-name: release-drafter.yml
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   require-release-label:
     name: ✅ Require a version-resolvable label
     needs: autolabel
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
-      pull-requests: read
+      pull-requests: read # read the labels
     steps:
-      - uses: mheap/github-action-required-labels@v5
+      - name: ✅ Check the pull request's labels
+        uses: mheap/github-action-required-labels@23e10fde7e062233401931a0eece796cd9bf3177 # v5.6.0
         with:
           mode: minimum
           count: 1
