@@ -7808,7 +7808,7 @@ const RAW_RUNTIME_STATE =
           ["reinterval", "npm:1.1.0"],\
           ["rfdc", "npm:1.4.1"],\
           ["split2", "npm:3.2.2"],\
-          ["ws", "virtual:7242a1138a90016dc06b5601b0dbd0abfa92f9f121f02febb8009b9f189f4328e3d54f8186f030fc073642c023b2c4f8fd09532af4e9c7ea946ed3d266ac3ac4#npm:7.5.11"],\
+          ["ws", "virtual:7242a1138a90016dc06b5601b0dbd0abfa92f9f121f02febb8009b9f189f4328e3d54f8186f030fc073642c023b2c4f8fd09532af4e9c7ea946ed3d266ac3ac4#npm:7.5.14"],\
           ["xtend", "npm:4.0.2"]\
         ],\
         "linkType": "HARD"\
@@ -10551,10 +10551,10 @@ const RAW_RUNTIME_STATE =
       }]\
     ]],\
     ["ws", [\
-      ["npm:7.5.11", {\
-        "packageLocation": "./.yarn/cache/ws-npm-7.5.11-420a347b21-7972670b67.zip/node_modules/ws/",\
+      ["npm:7.5.14", {\
+        "packageLocation": "./.yarn/cache/ws-npm-7.5.14-74f565c6f5-cdd7bf9a34.zip/node_modules/ws/",\
         "packageDependencies": [\
-          ["ws", "npm:7.5.11"]\
+          ["ws", "npm:7.5.14"]\
         ],\
         "linkType": "SOFT"\
       }],\
@@ -10565,14 +10565,14 @@ const RAW_RUNTIME_STATE =
         ],\
         "linkType": "SOFT"\
       }],\
-      ["virtual:7242a1138a90016dc06b5601b0dbd0abfa92f9f121f02febb8009b9f189f4328e3d54f8186f030fc073642c023b2c4f8fd09532af4e9c7ea946ed3d266ac3ac4#npm:7.5.11", {\
-        "packageLocation": "./.yarn/__virtual__/ws-virtual-b24e46e3d8/0/cache/ws-npm-7.5.11-420a347b21-7972670b67.zip/node_modules/ws/",\
+      ["virtual:7242a1138a90016dc06b5601b0dbd0abfa92f9f121f02febb8009b9f189f4328e3d54f8186f030fc073642c023b2c4f8fd09532af4e9c7ea946ed3d266ac3ac4#npm:7.5.14", {\
+        "packageLocation": "./.yarn/__virtual__/ws-virtual-301b56f8d7/0/cache/ws-npm-7.5.14-74f565c6f5-cdd7bf9a34.zip/node_modules/ws/",\
         "packageDependencies": [\
           ["@types/bufferutil", null],\
           ["@types/utf-8-validate", null],\
           ["bufferutil", null],\
           ["utf-8-validate", null],\
-          ["ws", "virtual:7242a1138a90016dc06b5601b0dbd0abfa92f9f121f02febb8009b9f189f4328e3d54f8186f030fc073642c023b2c4f8fd09532af4e9c7ea946ed3d266ac3ac4#npm:7.5.11"]\
+          ["ws", "virtual:7242a1138a90016dc06b5601b0dbd0abfa92f9f121f02febb8009b9f189f4328e3d54f8186f030fc073642c023b2c4f8fd09532af4e9c7ea946ed3d266ac3ac4#npm:7.5.14"]\
         ],\
         "packagePeers": [\
           "@types/bufferutil",\
