@@ -4042,7 +4042,7 @@ const RAW_RUNTIME_STATE =
           ["cacheable-request", "npm:7.0.4"],\
           ["clone-response", "npm:1.0.3"],\
           ["get-stream", "npm:5.2.0"],\
-          ["http-cache-semantics", "npm:4.2.0"],\
+          ["http-cache-semantics", "npm:4.3.0"],\
           ["keyv", "npm:4.5.4"],\
           ["lowercase-keys", "npm:2.0.0"],\
           ["normalize-url", "npm:6.1.0"],\
@@ -6073,10 +6073,10 @@ const RAW_RUNTIME_STATE =
       }]\
     ]],\
     ["http-cache-semantics", [\
-      ["npm:4.2.0", {\
-        "packageLocation": "./.yarn/cache/http-cache-semantics-npm-4.2.0-fadacfb3ad-45b66a945c.zip/node_modules/http-cache-semantics/",\
+      ["npm:4.3.0", {\
+        "packageLocation": "./.yarn/cache/http-cache-semantics-npm-4.3.0-ee45f76976-b9668e271b.zip/node_modules/http-cache-semantics/",\
         "packageDependencies": [\
-          ["http-cache-semantics", "npm:4.2.0"]\
+          ["http-cache-semantics", "npm:4.3.0"]\
         ],\
         "linkType": "HARD"\
       }]\
