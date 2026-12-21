@@ -35,7 +35,7 @@ jobs:
           cp add-ons/common/.dockerignore add-ons/ps5-mqtt-edge
       - name: 🚀 Run add-on information action
         id: information
-        uses: frenck/action-addon-information@v1.4.2
+        uses: frenck/action-addon-information@ce1377e9851cf569c29329e65fb2c57e67ca0f69 # v1.4.2
         with:
           path: "./add-ons/ps5-mqtt-edge"
 
@@ -148,7 +148,7 @@ jobs:
 
       - name: 🧮 Get build matrix
         id: matrix
-        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@2026.06.0
+        uses: home-assistant/builder/actions/prepare-multi-arch-matrix@4de35182ce1e329181bffcbcc84d33db5e2c7e10 # 2026.06.0
         with:
           architectures: ${{ env.ARCHITECTURES }}
           image-name: ${{ env.BUILD_IMAGE_NAME }}
@@ -236,7 +236,7 @@ jobs:
         # config.yaml (ps5-mqtt / ps5-mqtt-edge), so a pr-N tag would never be
         # reachable from Home Assistant. Build it here to validate the image
         # still builds for each arch, but never push it.
-        uses: home-assistant/builder/actions/build-image@2026.06.0
+        uses: home-assistant/builder/actions/build-image@4de35182ce1e329181bffcbcc84d33db5e2c7e10 # 2026.06.0
         with:
           arch: ${{ matrix.arch }}
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
@@ -280,14 +280,14 @@ jobs:
           path: ps5-mqtt/server/.packaged
 
       - name: 🔧 Set up QEMU
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: 🔧 Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: 🔑 Log in to GitHub Container Registry
         if: needs.init.outputs.push == 'true'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
