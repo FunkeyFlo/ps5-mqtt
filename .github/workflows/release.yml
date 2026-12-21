@@ -78,7 +78,9 @@ jobs:
         run: yarn install --immutable
 
       - name: 🎨 Check formatting
-        run: yarn format/check
+        # Keep `run`: Yarn takes a bare name with a slash for a folder and just
+        # installs, so the step passes without checking anything.
+        run: yarn run format/check
 
       - name: 🔍 Run typecheck
         run: yarn typecheck

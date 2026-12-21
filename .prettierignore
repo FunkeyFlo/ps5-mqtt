@@ -7,3 +7,9 @@ coverage
 # Fake `playactor` executable used by the e2e suite: an extensionless CJS
 # binary whose shebang/permissions matter more than its formatting.
 ps5-mqtt/server/e2e/fake-playactor/playactor
+
+# Written by tools in their own layout, so formatting them would not last:
+# the release workflow prepends raw release notes to the changelog, and Serena
+# re-saves its project file.
+add-ons/ps5-mqtt/CHANGELOG.md
+.serena/project.yml

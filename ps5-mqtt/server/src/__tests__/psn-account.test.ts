@@ -407,7 +407,10 @@ describe("PsnAccount", () => {
         const account = await PsnAccount.updateAccount(baseAccount)
 
         expect(account.presenceAvailable).toBe(true)
-        expect(account.presence).toMatchObject({ online: true, platform: "PS5" })
+        expect(account.presence).toMatchObject({
+          online: true,
+          platform: "PS5",
+        })
       })
     })
   })
