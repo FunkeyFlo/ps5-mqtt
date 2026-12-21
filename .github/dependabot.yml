@@ -6,23 +6,34 @@ updates:
       - ./ps5-mqtt/*
     schedule:
       interval: "weekly"
-  # The labelling workflow runs on pull_request_target, so its actions are pinned
-  # to commits. Updates wait a week and stay within the reviewed major version.
+  # Third-party actions are pinned to commits, so a pin only moves when one of
+  # these updates is merged. Updates wait a week. New major versions are not
+  # offered and need a manual change.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
-    allow:
-      # The wildcard covers the /autolabeler subfolder in the dependency name.
-      - dependency-name: "release-drafter/release-drafter*"
-      - dependency-name: "mheap/github-action-required-labels"
-      # allow also filters security updates, but its update-types never does.
-      # This rule lets every other action keep getting vulnerability fixes, at
-      # the cost of patch updates for those on full version tags.
-      - dependency-name: "*"
-        update-types: ["version-update:semver-patch"]
     ignore:
-      - dependency-name: "*"
+      # home-assistant/builder is left out on purpose. Its versions are dates, so
+      # the first release of a new year counts as a major version.
+      - dependency-name: "actions/*"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "docker/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "frenck/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "mheap/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "release-drafter/*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "stefanzweifel/*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      # Dependabot updates each pinned subfolder action separately. The builder's
+      # matrix, build and manifest actions hand work to each other, so they move
+      # together.
+      home-assistant-builder:
+        patterns:
+          - "home-assistant/builder*"
     cooldown:
       default-days: 7
