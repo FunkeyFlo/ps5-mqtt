@@ -58,8 +58,10 @@ template: |
   $CHANGES
 
 autolabeler:
-  - label: "major"
-    title: ["/^break(ing)?[:(]/i"]
+  # Not "major": once a label with that name exists, Dependabot adds it to its
+  # own major updates, and each one would make the next release a major version.
+  - label: "breaking-change"
+    title: ["/^break(ing)?[:(]/i", '/^[\w-]+(\([^()]*\))?!:/']
     body: ["/BREAKING CHANGE/"]
   - label: "minor"
     branch: ['/^feat(ure)?\/.+/']
