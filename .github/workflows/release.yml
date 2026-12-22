@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -71,7 +71,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -102,7 +102,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -127,7 +127,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -177,7 +177,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -258,7 +258,7 @@ jobs:
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           context: ./add-ons/ps5-mqtt
           build-args: |
-            BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base:3.21
+            BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base:3.24
           image: ${{ matrix.image }}
           # No "v" prefix: the HA Supervisor pulls <image>:<config.yaml version>.
           image-tags: |
@@ -347,7 +347,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -405,7 +405,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies

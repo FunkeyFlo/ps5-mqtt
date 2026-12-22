@@ -51,7 +51,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -80,7 +80,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -104,7 +104,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -172,7 +172,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -225,6 +225,17 @@ jobs:
       - name: ⤵ Check out repository
         uses: actions/checkout@v7
 
+      - name: 🧶 Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+          cache: yarn
+
+      - name: ⏬ Install dependencies
+        run: yarn install --immutable
+
       - name: ⏬ Download prepared add-on context
         uses: actions/download-artifact@v8
         with:
@@ -242,13 +253,19 @@ jobs:
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           context: ./add-ons/ps5-mqtt-edge
           build-args: |
-            BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base:3.21
+            BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base:3.24
           image: ${{ matrix.image }}
           image-tags: |
             ${{ needs.init.outputs.tag }}
           version: ${{ needs.init.outputs.tag }}
           push: "false"
+          load: "true"
           cosign: "false"
+
+      - name: 🧪 Check ${{ matrix.arch }} add-on runtime
+        env:
+          PS5_MQTT_IMAGE: ${{ matrix.image }}:${{ needs.init.outputs.tag }}
+        run: yarn workspace @ps5-mqtt/server run test/image
 
   standalone:
     name: 🐳 Build standalone image - ${{ needs.init.outputs.tag }}
@@ -267,7 +284,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -292,6 +309,17 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 🧪 Check standalone image runtime
+        # Runs before publish, which deletes .packaged/ once it has built. The
+        # builder keeps these layers, so publish reuses them.
+        run: |
+          set -euo pipefail
+          for platform in linux/amd64 linux/arm64; do
+            tag="ps5-mqtt:runtime-check-${platform#linux/}"
+            docker buildx build --platform "$platform" --load --tag "$tag" ps5-mqtt/server
+            PS5_MQTT_IMAGE="$tag" yarn workspace @ps5-mqtt/server run test/image
+          done
 
       - name: 🚀 Build standalone image (pushes only for same-repo PRs)
         env:

@@ -2,7 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "composite": true,
-    // e2e tooling runs only on Node 24; ES2022 gives us Error `cause`.
+    // e2e and image tooling run only on Node 26; ES2022 gives us Error `cause`.
     "target": "ES2022",
     "lib": ["ES2022"],
     "noEmit": false,
@@ -14,5 +14,5 @@
     "importHelpers": true,
     "types": ["node", "jest"]
   },
-  "include": ["e2e/**/*.ts", "src/**/*.ts"]
+  "include": ["e2e/**/*.ts", "image/**/*.ts", "src/**/*.ts"]
 }
