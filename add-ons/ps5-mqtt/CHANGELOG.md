@@ -1,3 +1,8 @@
+## 1.9.8 - 2026-12-22
+
+## What’s changed
+- fix: build and ship on Node.js 26.15.1 @andrew-codes (#735)
+
 ## 1.9.7 - 2026-12-22
 
 ## What’s changed
