@@ -1,3 +1,17 @@
+## 1.9.7 - 2026-12-22
+
+## What’s changed
+- chore(ci): harden the PR release label workflow @andrew-codes (#721)
+- chore(ci): make the formatting check run Prettier @andrew-codes (#725)
+- chore(ci): label breaking pull request titles as breaking-change @andrew-codes (#728)
+- chore(deps): move tar and qs to fixed versions @andrew-codes (#727)
+- chore(deps): move glob, minimatch and ws 8 to fixed versions @andrew-codes (#734)
+- chore(deps): patch four transitive dependencies @andrew-codes (#733)
+
+## 🧰 Maintenance
+
+- chore(ci): pin release workflow actions to full commits @andrew-codes (#726)
+
 ## 1.9.6 - 2026-12-16
 
 ## What’s changed
