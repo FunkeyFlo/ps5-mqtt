@@ -73,7 +73,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -102,7 +102,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -123,7 +123,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -170,7 +170,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies
@@ -240,7 +240,7 @@ jobs:
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           context: ./add-ons/ps5-mqtt-edge
           build-args: |
-            BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base:3.21
+            BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base:3.24
           image: ${{ matrix.image }}
           image-tags: |
             edge
@@ -325,7 +325,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: 24.22.1
+          node-version-file: package.json
           cache: yarn
 
       - name: ⏬ Install dependencies

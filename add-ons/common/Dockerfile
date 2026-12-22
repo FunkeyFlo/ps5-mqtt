@@ -1,12 +1,25 @@
-ARG BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.21
+ARG BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.24
+
+# Node.js comes from the official image: Alpine's nodejs package trails Node's
+# security releases. Keep its version equal to package.json's engines.node
+# (ps5-mqtt/server/image checks the built image) and its Alpine release equal
+# to BUILD_FROM's, because the node binary links against that release's musl
+# and libstdc++.
+FROM node:26.15.1-alpine3.24 AS node
+
 FROM $BUILD_FROM
 
 ENV LANG=C.UTF-8
 ARG BUILD_VERSION
 
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+
 RUN apk add --no-cache --virtual .build-dependencies \
     make gcc g++ linux-headers udev git python3 && \
-    apk add --no-cache "nodejs>=22.23.4" npm
+    apk add --no-cache libstdc++ && \
+    ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
+    ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 RUN mkdir -p ~/.config/playactor
 

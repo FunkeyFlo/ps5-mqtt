@@ -1,20 +1,24 @@
 # Standalone (non-Home-Assistant) image for ps5-mqtt.
 #
 # Unlike the Home Assistant add-on image (see add-ons/common/Dockerfile) this
-# image is built on a plain, stripped-down Alpine base and does not bundle the
+# image is built on the official Node.js Alpine image and does not bundle the
 # Home Assistant specific tooling (bashio, python3, git, build toolchain, ...).
 #
 # The build context is the server workspace (ps5-mqtt/server). The ready-to-ship
 # application tree is produced by `yarn package` into `.packaged/` and is copied
 # in as-is.
-FROM alpine:3.21
+#
+# Keep the Node.js version equal to package.json's engines.node (image/ checks
+# the built image) and the Alpine release equal to the add-on's, so both images
+# ship the same Node.js build.
+FROM node:26.15.1-alpine3.24
 
 ENV LANG=C.UTF-8
 
 # tini runs as PID 1 so playactor processes orphaned by a shelljs timeout-kill
 # are reaped instead of piling up as zombies until pid_max is exhausted.
 # https://github.com/FunkeyFlo/ps5-mqtt/issues/420
-RUN apk add --no-cache "nodejs>=22.23.4" npm tini
+RUN apk add --no-cache tini
 
 RUN mkdir -p ~/.config/playactor
 
