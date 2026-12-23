@@ -55,7 +55,6 @@ const register = async () => {
 }
 
 describe("Register device saga", () => {
-  // Source: the task asks for a title id sensor beside the existing entities.
   test("announces a title id sensor sharing the console's state topic", async () => {
     const topics = await register()
 
@@ -72,7 +71,6 @@ describe("Register device saga", () => {
     expect(titleId.opts).toEqual({ qos: 1, retain: true })
   })
 
-  // Source: the task keeps every existing topic, key and unique id unchanged.
   test("keeps the power switch config unchanged", async () => {
     const topics = await register()
 
@@ -116,8 +114,6 @@ describe("Register device saga", () => {
     )
   })
 
-  // Source: review finding - an existing console must still register when
-  // the new discovery publish is rejected.
   test("still registers the console when the title id publish is rejected", async () => {
     const publish = jest
       .fn()
