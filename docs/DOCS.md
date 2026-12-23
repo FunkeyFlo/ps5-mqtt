@@ -71,7 +71,7 @@ _The rate limit described under `account_check_interval` applies here too, per a
 
 If enabled (`true`) the add-on will also discover / allow the registration of Playstation 4 devices.
 
-_NOTE: Playstation 4 devices **will only support Standy/Awake functionality**! If you want more functionality use the [HA integration for PS4][ha-ps4] instead!_
+_NOTE: Playstation 4 devices **only support Standby/Awake as controls**! They also get the title ID sensor, which shows an ID when PSN activity matches the device. If you want more functionality use the [HA integration for PS4][ha-ps4] instead!_
 
 ### `psn_account(s)` _optional_, _multiple_
 
@@ -113,11 +113,11 @@ These come from PSN's servers, not from your console, so they are independent of
 
 Every discovered console is a Home Assistant device with these entities (e.g. for a console with ID `70C881D600B0`):
 
-| Entity                      | Meaning                                                                                                                               |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `switch.<console>_power`    | Wakes the console or puts it in standby.                                                                                              |
-| `sensor.<console>_activity` | `playing`, `idle` or `none` (console in standby).                                                                                     |
-| `sensor.<console>_title_id` | PSN title ID of the game being played (e.g. `CUSA00000`). Unknown while nothing is playing. Needs a PSN account (see `psn_accounts`). |
+| Entity                      | Meaning                                                                                                                                                                                 |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `switch.<console>_power`    | Wakes the console or puts it in standby.                                                                                                                                                |
+| `sensor.<console>_activity` | `playing`, `idle` or `none` (console in standby).                                                                                                                                       |
+| `sensor.<console>_title_id` | PSN title ID of the game being played (e.g. `CUSA00000`). Unknown while the console is idle or in rest mode, unavailable while it is offline. Needs a PSN account (see `psn_accounts`). |
 
 The title ID is also published as `title_id` in the console's state message on the `ps5-mqtt/<console id>` topic.
 

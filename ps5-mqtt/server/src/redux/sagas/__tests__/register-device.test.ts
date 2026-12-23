@@ -67,7 +67,7 @@ describe("Register device saga", () => {
       name: "title id",
       device: expectedDevice,
       enabled_by_default: true,
-      value_template: "{{ value_json.title_id | default(None, true) }}",
+      value_template: "{{ value_json.title_id | default('unknown', true) }}",
     })
     expect(titleId.opts).toEqual({ qos: 1, retain: true })
   })
@@ -114,5 +114,33 @@ describe("Register device saga", () => {
         opts: { qos: 1, retain: true },
       },
     )
+  })
+
+  // Source: review finding - an existing console must still register when
+  // the new discovery publish is rejected.
+  test("still registers the console when the title id publish is rejected", async () => {
+    const publish = jest
+      .fn()
+      .mockImplementation(async (topic: string) =>
+        topic.endsWith("/title_id/config")
+          ? Promise.reject(new Error("broker refused"))
+          : {},
+      )
+
+    const { effects } = await expectSaga(
+      registerDeviceSaga,
+      registerDevice(device),
+    )
+      .provide([
+        [matchers.getContext(MQTT_CLIENT), { publish }],
+        [matchers.getContext(SETTINGS), settings],
+      ])
+      .run()
+
+    expect(
+      (effects.put ?? []).map(
+        (e) => (e.payload.action as { type: string }).type,
+      ),
+    ).toEqual(["ADD_DEVICE", "UPDATE_HOME_ASSISTANT"])
   })
 })
