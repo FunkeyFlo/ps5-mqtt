@@ -72,6 +72,35 @@ function* registerDevice({ payload: device }: RegisterDeviceAction) {
     { qos: 1, retain: true },
   )
 
+  yield call<
+    (
+      topic: string,
+      message: string | Buffer,
+      { qos, retain }: MQTT.IClientPublishOptions,
+    ) => Promise<MQTT.IPublishPacket>
+  >(
+    mqtt.publish.bind(mqtt),
+    `${discoveryTopic}/sensor/${device.id}/title_id/config`,
+    JSON.stringify(<HaMqtt.Config.MqttSensorEntity>{
+      availability: [
+        {
+          topic: `ps5-mqtt/${device.id}`,
+          value_template: "{{ value_json.device_status }}",
+        },
+      ],
+      unique_id: `${device.id}_title_id_ps5mqtt`,
+      state_topic: `ps5-mqtt/${device.id}`,
+      name: "title id",
+      device: deviceConfig,
+      enabled_by_default: true,
+      // title_id is absent from the state message when nothing is playing.
+      // Rendering None makes Home Assistant set the state to unknown; an
+      // undefined lookup would instead leave the previous title in place.
+      value_template: "{{ value_json.title_id | default(None, true) }}",
+    }),
+    { qos: 1, retain: true },
+  )
+
   yield put(addDevice(device))
 
   yield put(updateHomeAssistant(device))

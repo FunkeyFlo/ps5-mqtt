@@ -109,6 +109,18 @@ These come from PSN's servers, not from your console, so they are independent of
 - A failed PSN request (network, PSN outage, expired tokens) makes the entities **unavailable**; it never turns the account "off". The last known values return once a poll succeeds again.
 - The values are exactly what PSN reports. If the account has set itself to "Appear Offline", or isn't signed in to PSN anywhere (a console in rest mode may not keep its user signed in), PSN reports it as offline.
 
+### Console entities
+
+Every discovered console is a Home Assistant device with these entities (e.g. for a console with ID `70C881D600B0`):
+
+| Entity                      | Meaning                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `switch.<console>_power`    | Wakes the console or puts it in standby.                                                                                              |
+| `sensor.<console>_activity` | `playing`, `idle` or `none` (console in standby).                                                                                     |
+| `sensor.<console>_title_id` | PSN title ID of the game being played (e.g. `CUSA00000`). Unknown while nothing is playing. Needs a PSN account (see `psn_accounts`). |
+
+The title ID is also published as `title_id` in the console's state message on the `ps5-mqtt/<console id>` topic.
+
 ### `PSN_AUTH_STORE_DIR` _optional_, _advanced_, _environment variable only_
 
 Directory where the persisted PSN OAuth tokens (`psn-auth.json`) are stored between restarts. Not exposed as a `psn_accounts`/add-on config option; set it as an environment variable if you need to override the default.
