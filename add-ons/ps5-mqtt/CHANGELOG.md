@@ -1,3 +1,8 @@
+## 1.9.9 - 2026-12-24
+
+## What’s changed
+- fix(server): stop a stalled standby from blocking power off @andrew-codes (#737)
+
 ## 1.9.8 - 2026-12-22
 
 ## What’s changed
