@@ -15,9 +15,10 @@ export interface PlayactorClientSettings {
   allowPs4Devices?: boolean
   /**
    * Pauses between standby attempts when the console rejects the Remote Play
-   * control session (see `isControlSessionRejection`) or playactor does not
-   * complete (see `PlayactorKilledError`). One entry per retry,
-   * so the default allows three attempts in total. Overridable for tests.
+   * control session (see `isControlSessionRejection`), says Remote Play is
+   * already in use, or playactor does not complete (see
+   * `PlayactorKilledError`). One entry per retry, so the default allows three
+   * attempts in total. Overridable for tests.
    */
   standbyRetryDelaysMs?: readonly number[]
 }
@@ -71,6 +72,13 @@ const CHECK_SHELLJS_TIMEOUT_MS = CHECK_DISCOVERY_TIMEOUT_MS + 5000
 // The first standby after a wake also often stalls until the timeout kills it,
 // while sending the same command again straight away succeeds. That kill is
 // retried with the same pauses.
+//
+// https://github.com/FunkeyFlo/ps5-mqtt/issues/717
+// After the client holding the session is gone, such as a standby the timeout
+// killed, the console can go on rejecting `/sess/ctrl` with `403` and
+// `rp-application-reason: 80108b10` ("Remote is already in use") for a while.
+// Both reporters found standby working 20-30s after restarting the add-on,
+// which the pauses already span, so that rejection is retried with them too.
 const DEFAULT_STANDBY_RETRY_DELAYS_MS: readonly number[] = [10000, 30000]
 
 // Every playactor child gets the shim from ./preload.ts (built next to
@@ -89,15 +97,21 @@ const PLAYACTOR_ENV: NodeJS.ProcessEnv = {
 
 // Matches the failure `playactor` prints when `/sess/ctrl` is rejected with a
 // reason code it has no specific message for. Other 403 reasons (invalid PIN,
-// remote play already in use, ...) carry their own text and are not retried:
-// repeating those cannot help.
+// Remote Play crashed, ...) carry their own text and, apart from
+// `REMOTE_IN_USE`, are not retried: repeating those cannot help.
 const CONTROL_SESSION_REJECTION =
   /Registration error: 403: Forbidden: Other Error/
 
-export const isControlSessionRejection = (error: unknown): boolean =>
+const REMOTE_IN_USE =
+  /Registration error: 403: Forbidden: Remote is already in use/
+
+const failureMatches = (error: unknown, pattern: RegExp): boolean =>
   typeof error === "string"
-    ? CONTROL_SESSION_REJECTION.test(error)
-    : error instanceof Error && CONTROL_SESSION_REJECTION.test(error.message)
+    ? pattern.test(error)
+    : error instanceof Error && pattern.test(error.message)
+
+export const isControlSessionRejection = (error: unknown): boolean =>
+  failureMatches(error, CONTROL_SESSION_REJECTION)
 
 /**
  * Reduce a playactor failure to one short line that is safe to log: only the
@@ -307,9 +321,11 @@ export function createPlayactorClient({
         const retryDelay = standbyRetryDelaysMs[attempt - 1]
         const retryReason = isControlSessionRejection(error)
           ? "The console rejected the control session"
-          : error instanceof PlayactorKilledError
-            ? "playactor did not complete"
-            : undefined
+          : failureMatches(error, REMOTE_IN_USE)
+            ? "The console still holds a Remote Play session"
+            : error instanceof PlayactorKilledError
+              ? "playactor did not complete"
+              : undefined
         const willRetry = retryReason !== undefined && retryDelay !== undefined
         debug(
           `standby for ${ip} failed (attempt ${attempt}/${maxAttempts}, ` +

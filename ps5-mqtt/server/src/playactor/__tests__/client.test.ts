@@ -62,6 +62,10 @@ const TIMED_OUT = { status: null, signal: "SIGKILL", timedOut: true } as const
 describe("PlayactorClient", () => {
   beforeEach(() => {
     jest.clearAllMocks()
+    // clearAllMocks keeps queued mockReturnValueOnce values, so a test that
+    // fails before using its queue would hand them to the next test.
+    mockRun.mockReset()
+    mockExec.mockReset()
   })
 
   const client = createPlayactorClient({
@@ -317,7 +321,7 @@ describe("PlayactorClient", () => {
     test.each([
       [
         "a different 403 reason",
-        "Registration error: 403: Forbidden: Remote is already in use",
+        "Registration error: 403: Forbidden: Registration failed, probably invalid PIN",
       ],
       ["a missing passcode", "PASSCODE_IS_NEEDED"],
       ["an unreachable console", "Error: Could not find device"],
@@ -366,6 +370,25 @@ describe("PlayactorClient", () => {
 
       await expect(retryingClient.standby(IP)).resolves.toBeUndefined()
       expect(mockRun).toHaveBeenCalledTimes(2)
+    })
+
+    // https://github.com/FunkeyFlo/ps5-mqtt/issues/717
+    // After a standby the timeout killed, the console can still answer the
+    // next attempt with 80108b10, which playactor prints as below.
+    test("repeats the standby while the console still says Remote Play is in use", async () => {
+      mockRun
+        .mockReturnValueOnce(runResult(TIMED_OUT))
+        .mockReturnValueOnce(
+          runResult({
+            status: 1,
+            stderr:
+              "Registration error: 403: Forbidden: Remote is already in use\n",
+          }),
+        )
+        .mockReturnValueOnce(runResult({ status: 0 }))
+
+      await expect(retryingClient.standby(IP)).resolves.toBeUndefined()
+      expect(mockRun).toHaveBeenCalledTimes(3)
     })
 
     test("gives up after repeated timeout-kills and surfaces the kill error", async () => {
