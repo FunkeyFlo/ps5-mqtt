@@ -7,11 +7,16 @@
 // build -> child process -> stdout/exit-code parse path without a real PS5.
 //
 // Behavior is driven by files in PLAYACTOR_FIXTURE_DIR:
-//   - <subcommand>.json  -> { exitCode, stdout, stderr } returned for that call,
-//                           or an array of them: the Nth invocation of the
-//                           subcommand gets the Nth entry (the last one repeats)
+//   - <subcommand>.json  -> { exitCode, stdout, stderr, stallMs } returned for
+//                           that call, or an array of them: the Nth invocation
+//                           of the subcommand gets the Nth entry (the last one
+//                           repeats). stallMs keeps the process running that
+//                           long, silent, before it answers: a real `playactor
+//                           standby` does that while it waits for the console
+//                           to close the Remote Play socket.
 //   - invocations.log    -> append-only JSON-lines record of every invocation,
-//                           so tests can assert the exact args playactor got.
+//                           so tests can assert the exact args playactor got
+//                           and find the process by its pid.
 //
 // Deliberately plain CommonJS using only Node built-ins: no TS, no tsx, no
 // package resolution — so it runs identically under Yarn PnP and in CI.
@@ -39,14 +44,14 @@ if (fixtureDir) {
   try {
     fs.appendFileSync(
       path.join(fixtureDir, "invocations.log"),
-      JSON.stringify({ subcommand, argv }) + "\n",
+      JSON.stringify({ subcommand, argv, pid: process.pid }) + "\n",
     )
   } catch {
     // Recording is best-effort; never fail the fake because of it.
   }
 }
 
-let response = { exitCode: 0, stdout: "", stderr: "" }
+let response = { exitCode: 0, stdout: "", stderr: "", stallMs: 0 }
 if (fixtureDir) {
   const fixturePath = path.join(fixtureDir, `${subcommand}.json`)
   try {
@@ -60,10 +65,18 @@ if (fixtureDir) {
   }
 }
 
-if (response.stdout) {
-  process.stdout.write(response.stdout)
+const answer = () => {
+  if (response.stdout) {
+    process.stdout.write(response.stdout)
+  }
+  if (response.stderr) {
+    process.stderr.write(response.stderr)
+  }
+  process.exit(response.exitCode)
 }
-if (response.stderr) {
-  process.stderr.write(response.stderr)
+
+if (response.stallMs > 0) {
+  setTimeout(answer, response.stallMs)
+} else {
+  answer()
 }
-process.exit(response.exitCode)
