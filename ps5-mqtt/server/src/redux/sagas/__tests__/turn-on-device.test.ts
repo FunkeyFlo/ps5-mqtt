@@ -68,7 +68,7 @@ describe("Turn On Device saga", () => {
       const client = makeClient({
         wake: jest
           .fn<Promise<void>, [string]>()
-          .mockRejectedValue(new WakeUnconfirmedError(1)),
+          .mockRejectedValue(new WakeUnconfirmedError("exited with code 1")),
         check: jest
           .fn<Promise<Device>, [string]>()
           .mockResolvedValueOnce(makeDevice({ status: "STANDBY" }))
@@ -92,7 +92,7 @@ describe("Turn On Device saga", () => {
       const client = makeClient({
         wake: jest
           .fn<Promise<void>, [string]>()
-          .mockRejectedValue(new WakeUnconfirmedError(1)),
+          .mockRejectedValue(new WakeUnconfirmedError("exited with code 1")),
         check: jest
           .fn<Promise<Device>, [string]>()
           .mockResolvedValue(makeDevice({ status: "STANDBY" })),

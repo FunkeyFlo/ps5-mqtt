@@ -5,6 +5,7 @@ import sh from "shelljs"
 
 import type { Device } from "../redux/types"
 import { buildPassCodeArg } from "../util/pass-code"
+import { runPlayactor } from "./run-playactor"
 
 const debug = createDebugger("@ha:ps5:playactor")
 
@@ -14,32 +15,34 @@ export interface PlayactorClientSettings {
   allowPs4Devices?: boolean
   /**
    * Pauses between standby attempts when the console rejects the Remote Play
-   * control session (see `isControlSessionRejection`) or playactor is killed
-   * by the shelljs timeout (see `PlayactorKilledError`). One entry per retry,
-   * so the default allows three attempts in total. Overridable for tests.
+   * control session (see `isControlSessionRejection`), says Remote Play is
+   * already in use, or playactor does not complete (see
+   * `PlayactorKilledError`). One entry per retry, so the default allows three
+   * attempts in total. Overridable for tests.
    */
   standbyRetryDelaysMs?: readonly number[]
 }
 
 // Standby requires a full Remote Play handshake (discovery, session init,
 // login, passcode, then the standby request itself), which can take much
-// longer than a simple wake. The shelljs timeout must safely exceed the sum
-// of the discovery/connect timeouts below so a slow but healthy handshake
-// isn't killed mid-flight. https://github.com/FunkeyFlo/ps5-mqtt/issues/675
+// longer than a simple wake. The timeout that kills playactor must safely
+// exceed the sum of the discovery/connect timeouts below so a slow but healthy
+// handshake isn't killed mid-flight.
+// https://github.com/FunkeyFlo/ps5-mqtt/issues/675
 const STANDBY_DISCOVERY_TIMEOUT_MS = 10000
 const STANDBY_CONNECT_TIMEOUT_MS = 10000
-// playactor's own budget is discovery plus connect; shelljs gets 5 s more, the
-// same margin as for check and wake below, so playactor normally ends by itself.
-const STANDBY_SHELLJS_TIMEOUT_MS =
+// playactor's own budget is discovery plus connect; the kill timeout gets 5 s
+// more, the same margin as for check and wake below, so playactor normally
+// ends by itself.
+const STANDBY_TIMEOUT_MS =
   STANDBY_DISCOVERY_TIMEOUT_MS + STANDBY_CONNECT_TIMEOUT_MS + 5000
 
-// Same reasoning as for `check` below: the shelljs timeout must exceed
-// playactor's own, or shelljs kills only its helper and orphans playactor.
-// Within its budget playactor finds the console, sends WAKEUP and waits for
+// The kill timeout exceeds playactor's own, so playactor normally ends by
+// itself: within its budget it finds the console, sends WAKEUP and waits for
 // AWAKE; when that wait runs out it reports `Device didn't wake in time`
 // itself (see WakeUnconfirmedError).
 const WAKE_DISCOVERY_TIMEOUT_MS = 5000
-const WAKE_SHELLJS_TIMEOUT_MS = WAKE_DISCOVERY_TIMEOUT_MS + 5000
+const WAKE_TIMEOUT_MS = WAKE_DISCOVERY_TIMEOUT_MS + 5000
 
 // playactor's message when the WAKEUP packet went out but the console did not
 // report AWAKE within --timeout (Waker.deviceAwakened in playactor).
@@ -66,9 +69,16 @@ const CHECK_SHELLJS_TIMEOUT_MS = CHECK_DISCOVERY_TIMEOUT_MS + 5000
 // guess at "long enough for a console that has just woken to settle".
 //
 // https://github.com/FunkeyFlo/ps5-mqtt/issues/712
-// The first standby after a wake also often stalls until the shelljs timeout
-// kills it, while sending the same command again straight away succeeds. That
-// kill is retried with the same pauses.
+// The first standby after a wake also often stalls until the timeout kills it,
+// while sending the same command again straight away succeeds. That kill is
+// retried with the same pauses.
+//
+// https://github.com/FunkeyFlo/ps5-mqtt/issues/717
+// After the client holding the session is gone, such as a standby the timeout
+// killed, the console can go on rejecting `/sess/ctrl` with `403` and
+// `rp-application-reason: 80108b10` ("Remote is already in use") for a while.
+// Both reporters found standby working 20-30s after restarting the add-on,
+// which the pauses already span, so that rejection is retried with them too.
 const DEFAULT_STANDBY_RETRY_DELAYS_MS: readonly number[] = [10000, 30000]
 
 // Every playactor child gets the shim from ./preload.ts (built next to
@@ -87,15 +97,21 @@ const PLAYACTOR_ENV: NodeJS.ProcessEnv = {
 
 // Matches the failure `playactor` prints when `/sess/ctrl` is rejected with a
 // reason code it has no specific message for. Other 403 reasons (invalid PIN,
-// remote play already in use, ...) carry their own text and are not retried:
-// repeating those cannot help.
+// Remote Play crashed, ...) carry their own text and, apart from
+// `REMOTE_IN_USE`, are not retried: repeating those cannot help.
 const CONTROL_SESSION_REJECTION =
   /Registration error: 403: Forbidden: Other Error/
 
-export const isControlSessionRejection = (error: unknown): boolean =>
+const REMOTE_IN_USE =
+  /Registration error: 403: Forbidden: Remote is already in use/
+
+const failureMatches = (error: unknown, pattern: RegExp): boolean =>
   typeof error === "string"
-    ? CONTROL_SESSION_REJECTION.test(error)
-    : error instanceof Error && CONTROL_SESSION_REJECTION.test(error.message)
+    ? pattern.test(error)
+    : error instanceof Error && pattern.test(error.message)
+
+export const isControlSessionRejection = (error: unknown): boolean =>
+  failureMatches(error, CONTROL_SESSION_REJECTION)
 
 /**
  * Reduce a playactor failure to one short line that is safe to log: only the
@@ -116,34 +132,34 @@ export const summarizeFailure = (error: unknown): string => {
 
 /**
  * Thrown by `wake` when the WAKEUP packet was sent but AWAKE was not seen in
- * time: playactor either reported `Device didn't wake in time` itself or was
- * killed by the shelljs timeout (non-zero exit, no stderr). `playactor wake`
- * sends the WAKEUP packet first and only then waits for the console to report
- * AWAKE, so a console that takes longer than that to come up looks like a
- * failure although it is waking. https://github.com/FunkeyFlo/ps5-mqtt/issues/701
+ * time: playactor either reported `Device didn't wake in time` itself or did
+ * not complete (the timeout or a signal killed it, or it exited non-zero
+ * without stderr).
+ * `playactor wake` sends the WAKEUP packet first and only then waits for the
+ * console to report AWAKE, so a console that takes longer than that to come up
+ * looks like a failure although it is waking.
+ * https://github.com/FunkeyFlo/ps5-mqtt/issues/701
  */
 export class WakeUnconfirmedError extends Error {
-  constructor(code: number) {
+  constructor(outcome: string) {
     super(
-      `playactor wake exited with code ${code} before the console reported ` +
-        "AWAKE. The wake signal was already sent, so the console may still " +
-        "be waking; its state is reconciled by the next device check.",
+      `playactor wake ${outcome} before the console reported AWAKE. The ` +
+        "wake signal was already sent, so the console may still be waking; " +
+        "its state is reconciled by the next device check.",
     )
     this.name = "WakeUnconfirmedError"
   }
 }
 
 /**
- * Thrown when playactor exits non-zero without writing to stderr, which is how
- * a shelljs timeout-kill shows up. Nothing is known about how far the command
- * got, so only idempotent commands (standby) may be repeated on it.
+ * Thrown when playactor does not complete: the timeout or a signal killed it,
+ * or it exited non-zero without writing to stderr. Nothing is known about how
+ * far the command got, so only idempotent commands (standby) may be repeated
+ * on it.
  */
 export class PlayactorKilledError extends Error {
-  constructor(code: number) {
-    super(
-      `playactor exited with code ${code} without completing (it may ` +
-        "have been killed after exceeding the timeout)",
-    )
+  constructor(outcome: string) {
+    super(`playactor ${outcome} without completing`)
     this.name = "PlayactorKilledError"
   }
 }
@@ -151,14 +167,16 @@ export class PlayactorKilledError extends Error {
 /**
  * Kill any `playactor standby|wake` still running against `ip`.
  *
- * shelljs kills only its own helper on a timeout, so the playactor it started
- * is orphaned and keeps running. `playactor standby` has no deadline once its
- * session is open (it waits for the console to close the socket), so an
- * orphan holds the console's single Remote Play control session until the
- * add-on's container is restarted. The console then answers every later
+ * `playactor standby` has no deadline once its session is open (it waits for
+ * the console to close the socket), so a leftover one holds the console's
+ * single Remote Play control session. The console then answers every later
  * attempt with `403: Other Error` (control session rejected) and finally
- * `403: Remote is already in use`, which is why only restarting the add-on
- * helped. https://github.com/FunkeyFlo/ps5-mqtt/issues/717
+ * `403: Remote is already in use`.
+ * https://github.com/FunkeyFlo/ps5-mqtt/issues/717
+ *
+ * The timeout in `runPlayactor` kills playactor itself, so normally nothing
+ * is left here. This stays for a process that kill cannot reach, such as one
+ * a `playactor` wrapper script started as its own child.
  *
  * Power commands are serialized and `check` is a different sub-command, so
  * nothing legitimate matches. The `[p]` keeps pkill from matching itself.
@@ -182,7 +200,7 @@ const delayMillis = (ms: number): Promise<void> =>
 
 /**
  * Thin wrapper around the `playactor` CLI. Centralizes the command building,
- * `sh.exec` invocation, and result parsing that used to be duplicated inline
+ * process invocation, and result parsing that used to be duplicated inline
  * across the turn-on/turn-off/check sagas, giving those sagas a single mockable
  * seam. Behavior (flags, timeouts, error semantics, JSON parsing) is preserved
  * exactly as it was in the sagas.
@@ -225,38 +243,49 @@ export function createPlayactorClient({
     ` --connect-timeout 10000 --no-open-urls --no-auth` +
     ` -c ${credentialStoragePath}`
 
-  // wake/standby share identical exec + error handling; only the sub-command
-  // and shelljs timeout differ.
+  // wake/standby share identical run + error handling; only the sub-command,
+  // the timeout and the error for a run that did not complete differ.
   const runPowerCommand = async (
     command: string,
-    shelljsTimeoutMillis: number,
-    onNonZeroExit?: (code: number, stderr: string) => Error | undefined,
+    timeoutMs: number,
+    incomplete: (outcome: string) => Error,
+    isIncompleteStderr: (stderr: string) => boolean = () => false,
   ): Promise<void> => {
-    const { code, stdout, stderr } = sh.exec(command, {
-      silent: true,
-      timeout: shelljsTimeoutMillis,
-      env: PLAYACTOR_ENV,
-    })
+    const { status, signal, stdout, stderr, timedOut } = runPlayactor(
+      command,
+      timeoutMs,
+      PLAYACTOR_ENV,
+    )
 
-    if (stderr) {
-      throw (code !== 0 && onNonZeroExit?.(code, stderr)) || stderr
+    // Whatever playactor wrote before the timeout killed it, it did not
+    // complete.
+    if (timedOut) {
+      throw incomplete(`was killed after exceeding its ${timeoutMs}ms timeout`)
     }
 
-    // A shelljs timeout-kill produces no stderr, so `code` is the only
-    // remaining signal that the command didn't actually complete - without
-    // this check, a standby/wake killed mid-handshake looks identical to a
-    // successful one and gets optimistically reported to Home Assistant.
-    // https://github.com/FunkeyFlo/ps5-mqtt/issues/675
-    if (code !== 0) {
-      throw onNonZeroExit?.(code, stderr) ?? new PlayactorKilledError(code)
+    const outcome = signal
+      ? `was killed by ${signal}`
+      : `exited with code ${status}`
+
+    if (stderr) {
+      throw status !== 0 && isIncompleteStderr(stderr)
+        ? incomplete(outcome)
+        : stderr
+    }
+
+    // Without this check, a standby/wake that ended non-zero without saying
+    // why looks identical to a successful one and gets optimistically reported
+    // to Home Assistant. https://github.com/FunkeyFlo/ps5-mqtt/issues/675
+    if (status !== 0) {
+      throw incomplete(outcome)
     }
 
     debug(stdout)
   }
 
-  // `sh.exec` blocks the event loop, so power commands never overlap on their
-  // own. Pausing between standby attempts is asynchronous though, and a wake
-  // or second standby must not open a Remote Play session in that gap, so
+  // `runPlayactor` blocks the event loop, so power commands never overlap on
+  // their own. Pausing between standby attempts is asynchronous though, and a
+  // wake or second standby must not open a Remote Play session in that gap, so
   // power commands queue behind each other.
   let powerQueue: Promise<unknown> = Promise.resolve()
   const serialized = <T>(task: () => Promise<T>): Promise<T> => {
@@ -281,7 +310,8 @@ export function createPlayactorClient({
       try {
         await runPowerCommand(
           buildStandbyCommand(ip),
-          STANDBY_SHELLJS_TIMEOUT_MS,
+          STANDBY_TIMEOUT_MS,
+          (outcome) => new PlayactorKilledError(outcome),
         )
         if (attempt > 1) {
           debug(`standby for ${ip} succeeded on attempt ${attempt}`)
@@ -291,9 +321,11 @@ export function createPlayactorClient({
         const retryDelay = standbyRetryDelaysMs[attempt - 1]
         const retryReason = isControlSessionRejection(error)
           ? "The console rejected the control session"
-          : error instanceof PlayactorKilledError
-            ? "playactor was killed by the timeout"
-            : undefined
+          : failureMatches(error, REMOTE_IN_USE)
+            ? "The console still holds a Remote Play session"
+            : error instanceof PlayactorKilledError
+              ? "playactor did not complete"
+              : undefined
         const willRetry = retryReason !== undefined && retryDelay !== undefined
         debug(
           `standby for ${ip} failed (attempt ${attempt}/${maxAttempts}, ` +
@@ -316,11 +348,9 @@ export function createPlayactorClient({
         reapOrphanedPowerCommands(ip)
         await runPowerCommand(
           buildWakeCommand(ip),
-          WAKE_SHELLJS_TIMEOUT_MS,
-          (code, stderr) =>
-            !stderr || stderr.includes(WAKE_NOT_CONFIRMED_STDERR)
-              ? new WakeUnconfirmedError(code)
-              : undefined,
+          WAKE_TIMEOUT_MS,
+          (outcome) => new WakeUnconfirmedError(outcome),
+          (stderr) => stderr.includes(WAKE_NOT_CONFIRMED_STDERR),
         )
       })
     },
