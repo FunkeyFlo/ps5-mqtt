@@ -1,16 +1,16 @@
 import createDebugger from "debug"
 import { call, getContext, put, select } from "redux-saga/effects"
-import type { PlayactorClient } from "../../playactor/client"
+import type { DeviceCheck, PlayactorClient } from "../../playactor/client"
 import { PLAYACTOR_CLIENT } from "../../services"
 import { createErrorLogger } from "../../util/error-logger"
 import { updateDevice, updateHomeAssistant } from "../action-creators"
-import { getDeviceList } from "../selectors"
+import { getDeviceList, getDeviceRegistry } from "../selectors"
 import type { Device } from "../types"
 
 const debug = createDebugger("@ha:ps5:checkDevicesState")
 const errorLogger = createErrorLogger()
 
-// playactor re-pings every 5 seconds inside its 15-second check window, so
+// A check re-pings every 5 seconds inside its 15-second check window, so
 // individual dropped packets are absorbed. However, brief Wi-Fi roams or
 // SoC/NIC transitions during power-state changes can cause the console to be
 // silent across a check window. Require two consecutive failed poll cycles
@@ -21,19 +21,20 @@ function* checkDevicesState() {
   const playactor: PlayactorClient = yield getContext(PLAYACTOR_CLIENT)
 
   const devices: Device[] = yield select(getDeviceList)
-  for (const device of devices) {
+  for (const { id, address } of devices) {
+    // The server keeps running during a check, so a rediscovery can move the
+    // console to a new address meanwhile. Read the device again after the
+    // check, or the update below would put the old address back.
+    let device: Device
     try {
-      const updatedDevice: Device = yield call(
+      const checked: DeviceCheck = yield call(
         [playactor, playactor.check],
-        device.address.address,
+        address.address,
       )
+      device = (yield select(getDeviceRegistry))[id]
 
       if (device.transitioning) {
-        debug(
-          "Device is transitioning",
-          device.transitioning,
-          updatedDevice.status,
-        )
+        debug("Device is transitioning", device.transitioning, checked.status)
         if ((device.checkFailures ?? 0) > 0) {
           yield put(updateDevice({ id: device.id, checkFailures: 0 }))
         }
@@ -41,16 +42,13 @@ function* checkDevicesState() {
       }
 
       // only send updates if ps5 is truly changing states or when ps5 has become available
-      if (device.status !== updatedDevice.status || !device.available) {
+      if (device.status !== checked.status || !device.available) {
         debug("Update HA")
         yield put(
           updateHomeAssistant({
             ...device,
-            status: updatedDevice.status,
-            activity:
-              updatedDevice.status !== "AWAKE"
-                ? undefined
-                : updatedDevice.activity,
+            status: checked.status,
+            activity: undefined, // set by the PSN presence check
             available: true,
             checkFailures: 0,
           }),
@@ -60,6 +58,7 @@ function* checkDevicesState() {
       }
     } catch (e) {
       errorLogger(e)
+      device = (yield select(getDeviceRegistry))[id]
 
       if (device.transitioning) {
         debug("Device is transitioning; ignoring check failure")

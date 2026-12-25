@@ -37,10 +37,6 @@ function* updateHomeAssistantSaga() {
   yield takeEvery("UPDATE_HOME_ASSISTANT", sagas.updateHomeAssistant)
 }
 
-function* checkDevicesStateSaga() {
-  yield takeLatest("CHECK_DEVICES_STATE", sagas.checkDevicesState)
-}
-
 function* checkPsnPresenceSaga() {
   yield takeLatest("CHECK_PSN_PRESENCE", sagas.checkPsnPresence)
 }
@@ -95,7 +91,6 @@ function* saga() {
       turnOnSaga,
       turnOffSaga,
       updateHomeAssistantSaga,
-      checkDevicesStateSaga,
       checkPsnPresenceSaga,
       pollPs5StatesSaga,
       pollDisoverySaga,
