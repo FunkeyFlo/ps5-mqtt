@@ -1,7 +1,7 @@
 import fs from "fs"
 import path from "path"
 
-export type PlayactorSubcommand = "wake" | "standby" | "check"
+export type PlayactorSubcommand = "wake" | "standby"
 
 export interface PlayactorResponse {
   exitCode?: number

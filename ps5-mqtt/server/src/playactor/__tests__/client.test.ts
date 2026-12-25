@@ -1,8 +1,7 @@
 import { spawnSync } from "child_process"
-import lodash from "lodash"
-import sh from "shelljs"
+import { DeviceStatus } from "playactor/dist/discovery/model"
 
-import type { Device } from "../../redux/types"
+import { checkConsole } from "../check-console"
 import {
   createPlayactorClient,
   isControlSessionRejection,
@@ -12,7 +11,7 @@ import {
 } from "../client"
 import { type PlayactorRun, runPlayactor } from "../run-playactor"
 
-jest.mock("shelljs")
+jest.mock("../check-console")
 jest.mock("../run-playactor")
 jest.mock("child_process", () => ({
   spawnSync: jest.fn(() => ({ status: 1 })),
@@ -20,10 +19,8 @@ jest.mock("child_process", () => ({
 
 const mockSpawnSync = jest.mocked(spawnSync)
 
-const mockExec = jest.mocked(sh.exec)
+const mockCheckConsole = jest.mocked(checkConsole)
 const mockRun = jest.mocked(runPlayactor)
-
-type ExecReturn = ReturnType<typeof sh.exec>
 
 const CREDENTIAL_PATH = "/tmp/creds.json"
 const IP = "192.168.0.10"
@@ -38,21 +35,11 @@ const STANDBY_CMD =
   ` --timeout 10000 --connect-timeout 10000 --no-open-urls --no-auth` +
   ` -c ${CREDENTIAL_PATH}`
 
-const CHECK_CMD =
-  `playactor check --ip ${IP} --machine-friendly` +
-  ` --timeout 15000 --connect-timeout 10000 --no-open-urls --no-auth` +
-  ` -c ${CREDENTIAL_PATH}`
-
 // Every playactor invocation must carry the preload shim in NODE_OPTIONS
 // (see ../preload.ts); the exact path differs between ts-jest (src/) and the
 // built bundle (dist/), so only the file name is pinned here.
 const playactorEnv = expect.objectContaining({
   NODE_OPTIONS: expect.stringContaining("playactor-preload.js"),
-})
-const execOptions = (timeout: number) => ({
-  silent: true,
-  timeout,
-  env: playactorEnv,
 })
 
 // What runPlayactor returns when its timeout killed playactor (spawnSync's
@@ -65,7 +52,7 @@ describe("PlayactorClient", () => {
     // clearAllMocks keeps queued mockReturnValueOnce values, so a test that
     // fails before using its queue would hand them to the next test.
     mockRun.mockReset()
-    mockExec.mockReset()
+    mockCheckConsole.mockReset()
   })
 
   const client = createPlayactorClient({
@@ -469,67 +456,24 @@ describe("PlayactorClient", () => {
   })
 
   describe("check", () => {
-    test("builds the correct command and returns the parsed device", async () => {
-      mockExec.mockReturnValue(
-        execResult({ code: 0, stdout: JSON.stringify(makeDevice()) }),
-      )
+    test("asks the console itself instead of starting playactor", async () => {
+      mockCheckConsole.mockResolvedValue(DeviceStatus.AWAKE)
 
-      await expect(client.check(IP)).resolves.toEqual(makeDevice())
-      expect(mockExec).toHaveBeenCalledWith(CHECK_CMD, execOptions(20000))
+      await expect(client.check(IP)).resolves.toEqual({ status: "AWAKE" })
+      expect(mockCheckConsole).toHaveBeenCalledWith(IP)
+      expect(mockRun).not.toHaveBeenCalled()
+      expect(mockSpawnSync).not.toHaveBeenCalled()
     })
 
-    test("throws an Error when exit code > 1 and stderr is present", async () => {
-      mockExec.mockReturnValue(execResult({ code: 2, stderr: "bad" }))
+    test("passes on the error for a console that does not answer", async () => {
+      mockCheckConsole.mockRejectedValue(new Error("No answer"))
 
-      await expect(client.check(IP)).rejects.toThrow("bad")
-    })
-
-    test("does not treat exit code > 1 without stderr as an error", async () => {
-      mockExec.mockReturnValue(
-        execResult({
-          code: 2,
-          stdout: JSON.stringify(makeDevice()),
-          stderr: "",
-        }),
-      )
-
-      await expect(client.check(IP)).resolves.toEqual(makeDevice())
-    })
-
-    test("throws the 'no data' message when stdout is empty", async () => {
-      mockExec.mockReturnValue(execResult({ code: 0, stdout: "" }))
-
-      await expect(client.check(IP)).rejects.toContain(
-        "No data received from Playstation",
-      )
-    })
-
-    test("propagates JSON parse errors for malformed stdout", async () => {
-      mockExec.mockReturnValue(execResult({ code: 0, stdout: "not-json" }))
-
-      await expect(client.check(IP)).rejects.toBeInstanceOf(SyntaxError)
+      await expect(client.check(IP)).rejects.toThrow("No answer")
     })
   })
 })
 
 // --- helpers ---
-
-const DEFAULT_DEVICE: Device = {
-  address: { address: IP, port: 80 },
-  available: true,
-  id: "mock-id-1",
-  name: "mock-ps5-1",
-  normalizedName: "mock_ps5_1",
-  status: "AWAKE",
-  systemVersion: "",
-  transitioning: false,
-  type: "PS5",
-  activity: undefined,
-}
-
-function makeDevice(overrides: Partial<Device> = {}): Device {
-  return lodash.merge({}, DEFAULT_DEVICE, overrides)
-}
 
 function runResult(over: Partial<PlayactorRun> = {}): PlayactorRun {
   return {
@@ -540,10 +484,4 @@ function runResult(over: Partial<PlayactorRun> = {}): PlayactorRun {
     timedOut: false,
     ...over,
   }
-}
-
-function execResult(
-  over: Partial<{ code: number; stdout: string; stderr: string }> = {},
-): ExecReturn {
-  return { code: 0, stdout: "", stderr: "", ...over } as unknown as ExecReturn
 }

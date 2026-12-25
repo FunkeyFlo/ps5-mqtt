@@ -1,10 +1,10 @@
 import { spawnSync } from "child_process"
 import createDebugger from "debug"
 import path from "path"
-import sh from "shelljs"
 
 import type { Device } from "../redux/types"
 import { buildPassCodeArg } from "../util/pass-code"
+import { checkConsole } from "./check-console"
 import { runPlayactor } from "./run-playactor"
 
 const debug = createDebugger("@ha:ps5:playactor")
@@ -32,8 +32,8 @@ export interface PlayactorClientSettings {
 const STANDBY_DISCOVERY_TIMEOUT_MS = 10000
 const STANDBY_CONNECT_TIMEOUT_MS = 10000
 // playactor's own budget is discovery plus connect; the kill timeout gets 5 s
-// more, the same margin as for check and wake below, so playactor normally
-// ends by itself.
+// more, the same margin as for wake below, so playactor normally ends by
+// itself.
 const STANDBY_TIMEOUT_MS =
   STANDBY_DISCOVERY_TIMEOUT_MS + STANDBY_CONNECT_TIMEOUT_MS + 5000
 
@@ -47,15 +47,6 @@ const WAKE_TIMEOUT_MS = WAKE_DISCOVERY_TIMEOUT_MS + 5000
 // playactor's message when the WAKEUP packet went out but the console did not
 // report AWAKE within --timeout (Waker.deviceAwakened in playactor).
 const WAKE_NOT_CONFIRMED_STDERR = "Device didn't wake in time"
-
-// `playactor check` gives up on its own after its discovery timeout. The
-// shelljs timeout must exceed it (plus node start-up of the shelljs helper
-// and of playactor): when shelljs fires first it kills only its helper, and
-// the still-running playactor is orphaned to PID 1 and never reaped. With an
-// unreachable console that was one zombie per poll (15s check + 5s interval).
-// https://github.com/FunkeyFlo/ps5-mqtt/issues/420
-const CHECK_DISCOVERY_TIMEOUT_MS = 15000
-const CHECK_SHELLJS_TIMEOUT_MS = CHECK_DISCOVERY_TIMEOUT_MS + 5000
 
 // https://github.com/FunkeyFlo/ps5-mqtt/issues/701
 // The console intermittently answers `/sie/ps5/rp/sess/init` and then rejects
@@ -198,17 +189,19 @@ export const reapOrphanedPowerCommands = (ip: string): void => {
 const delayMillis = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
+/** What a check learns about a console. */
+export type DeviceCheck = Pick<Device, "status">
+
 /**
- * Thin wrapper around the `playactor` CLI. Centralizes the command building,
- * process invocation, and result parsing that used to be duplicated inline
- * across the turn-on/turn-off/check sagas, giving those sagas a single mockable
- * seam. Behavior (flags, timeouts, error semantics, JSON parsing) is preserved
- * exactly as it was in the sagas.
+ * Everything the sagas ask of a console, behind a single mockable seam. `wake`
+ * and `standby` run the `playactor` CLI. `check` runs on every poll and only
+ * needs the console's answer to a discovery ping, so it stays in this process
+ * (see `checkConsole`).
  */
 export interface PlayactorClient {
   wake(ip: string): Promise<void>
   standby(ip: string): Promise<void>
-  check(ip: string): Promise<Device>
+  check(ip: string): Promise<DeviceCheck>
 }
 
 export function createPlayactorClient({
@@ -235,12 +228,6 @@ export function createPlayactorClient({
     ` --connect-timeout ${STANDBY_CONNECT_TIMEOUT_MS} --no-open-urls --no-auth` +
     buildPassCodeArg(loginPasscode) +
     devicePs5Arg +
-    ` -c ${credentialStoragePath}`
-
-  const buildCheckCommand = (ip: string): string =>
-    `playactor check --ip ${ip} --machine-friendly` +
-    ` --timeout ${CHECK_DISCOVERY_TIMEOUT_MS}` +
-    ` --connect-timeout 10000 --no-open-urls --no-auth` +
     ` -c ${credentialStoragePath}`
 
   // wake/standby share identical run + error handling; only the sub-command,
@@ -359,26 +346,8 @@ export function createPlayactorClient({
       return serialized(() => standbyWithRetry(ip))
     },
 
-    async check(ip: string): Promise<Device> {
-      const { code, stdout, stderr } = sh.exec(buildCheckCommand(ip), {
-        silent: true,
-        timeout: CHECK_SHELLJS_TIMEOUT_MS,
-        env: PLAYACTOR_ENV,
-      })
-
-      if (code > 1 && stderr) {
-        throw new Error(stderr)
-      }
-
-      if (!stdout) {
-        throw (
-          "No data received from Playstation. If this error continues, " +
-          "your Playstation is likely powered off or unreachable - it will " +
-          "not be available until it is in either rest mode/powered on and reachable."
-        )
-      }
-
-      return JSON.parse(stdout) as Device
+    async check(ip: string): Promise<DeviceCheck> {
+      return { status: await checkConsole(ip) }
     },
   }
 }
