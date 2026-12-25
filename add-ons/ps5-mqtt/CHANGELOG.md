@@ -1,3 +1,8 @@
+## 1.9.10 - 2026-12-25
+
+## What’s changed
+- fix(server): check consoles in-process instead of starting playactor for every poll @meeowgler (#738)
+
 ## 1.9.9 - 2026-12-24
 
 ## What’s changed
