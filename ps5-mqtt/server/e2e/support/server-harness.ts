@@ -1,5 +1,7 @@
 import { ChildProcess, spawn } from "child_process"
+import { once } from "events"
 import fs from "fs"
+import net from "net"
 import os from "os"
 import path from "path"
 import { pathToFileURL } from "url"
@@ -11,6 +13,9 @@ const SERVER_DIR = path.resolve(__dirname, "..", "..")
 const REPO_ROOT = path.resolve(SERVER_DIR, "..", "..")
 const FAKE_PLAYACTOR_DIR = path.resolve(__dirname, "..", "fake-playactor")
 const REAL_PLAYACTOR_DIR = path.resolve(__dirname, "..", "real-playactor")
+const REDIRECT_PSN_URL = pathToFileURL(
+  path.join(__dirname, "redirect-psn.mjs"),
+).href
 
 // Run the built server under Node's Yarn PnP runtime directly, instead of via
 // `yarn node`. `yarn node` prepends Yarn's bin-shim directory (which includes
@@ -30,30 +35,48 @@ export interface StartServerOptions {
   loginPasscode?: string
   /** Runs the real playactor instead of the fake, with these saved for it. */
   realPlayactorCredentials?: object
+  /** The add-on's `logger` option; nothing is logged without it. */
+  logger?: string
+  /** Where discovery looks for consoles, instead of on the whole network. */
+  discoveryAddress?: string
+  /** Sends the server's PSN sign-in here instead of to PSN. */
+  fakePsnUrl?: string
 }
 
 export interface ServerHandle {
   deviceId: string
   fixtureDir: string
+  /** Where the server saves the credentials of the consoles it pairs. */
+  credentialPath: string
+  /** Where the web UI and its API are served. */
+  webUrl: string
   mqtt: TestMqttClient
+  /** What the server logged so far; complete once `stop` resolved. */
+  log(): string
+  /** Safe to call again once the server stopped. */
   stop(): Promise<void>
 }
 
 const randomSuffix = (): string => Math.random().toString(36).slice(2, 8)
 
-const stopChild = (child: ChildProcess): Promise<void> =>
-  new Promise((resolve) => {
-    if (child.exitCode !== null || child.signalCode !== null) {
-      resolve()
-      return
-    }
-    const forceKill = setTimeout(() => child.kill("SIGKILL"), 5000)
-    child.once("exit", () => {
-      clearTimeout(forceKill)
-      resolve()
-    })
-    child.kill("SIGTERM")
-  })
+const findFreePort = async (): Promise<number> => {
+  const server = net.createServer().listen(0)
+  await once(server, "listening")
+  const { port } = server.address() as net.AddressInfo
+  server.close()
+  await once(server, "close")
+  return port
+}
+
+const stopChild = async (
+  child: ChildProcess,
+  closed: Promise<unknown>,
+): Promise<void> => {
+  const forceKill = setTimeout(() => child.kill("SIGKILL"), 5000)
+  child.kill("SIGTERM")
+  await closed
+  clearTimeout(forceKill)
+}
 
 /**
  * Boot the real, built server (`dist/index.js`) against the running dev-services
@@ -94,6 +117,9 @@ export async function startServer(
     transitioning: false,
   }
 
+  // With port 0 the server would pick one itself, but it does not say which.
+  const frontendPort = await findFreePort()
+
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PATH: `${playactorDir}${path.delimiter}${process.env.PATH ?? ""}`,
@@ -108,12 +134,21 @@ export async function startServer(
     DEVICE_DISCOVERY_INTERVAL: "3600000",
     ACCOUNT_CHECK_INTERVAL: "3600000",
     DEVICE_CHECK_INTERVAL: String(options.deviceCheckInterval ?? 3600000),
-    // 0 -> an ephemeral port, so parallel-safe even if run mode changes later.
-    FRONTEND_PORT: "0",
+    FRONTEND_PORT: String(frontendPort),
   }
 
   if (options.loginPasscode !== undefined) {
     env.LOGIN_PASSCODE = options.loginPasscode
+  }
+  if (options.logger !== undefined) {
+    env.DEBUG = options.logger
+  }
+  if (options.discoveryAddress !== undefined) {
+    env.DEVICE_DISCOVERY_BROADCAST_ADDRESS = options.discoveryAddress
+  }
+  if (options.fakePsnUrl !== undefined) {
+    env.FAKE_PSN_URL = options.fakePsnUrl
+    env.NODE_OPTIONS += ` --import ${REDIRECT_PSN_URL}`
   }
 
   const child = spawn(process.execPath, ["dist/index.js"], {
@@ -121,6 +156,9 @@ export async function startServer(
     env,
     stdio: ["ignore", "pipe", "pipe"],
   })
+
+  // Unlike "exit", "close" also waits for the last of the output.
+  const closed = once(child, "close")
 
   const logs: string[] = []
   child.stdout?.on("data", (chunk: Buffer) => logs.push(chunk.toString()))
@@ -134,6 +172,7 @@ export async function startServer(
   } catch (error) {
     await mqtt.end()
     child.kill("SIGKILL")
+    await closed
     fs.rmSync(tmpBase, { recursive: true, force: true })
     throw new Error(
       `Server did not become ready: ${(error as Error).message}\n` +
@@ -142,14 +181,20 @@ export async function startServer(
     )
   }
 
+  const stop = async (): Promise<void> => {
+    await mqtt.end()
+    await stopChild(child, closed)
+    fs.rmSync(tmpBase, { recursive: true, force: true })
+  }
+  let stopping: Promise<void> | undefined
+
   return {
     deviceId,
     fixtureDir,
+    credentialPath,
+    webUrl: `http://127.0.0.1:${frontendPort}`,
     mqtt,
-    async stop() {
-      await mqtt.end()
-      await stopChild(child)
-      fs.rmSync(tmpBase, { recursive: true, force: true })
-    },
+    log: () => logs.join(""),
+    stop: () => (stopping ??= stop()),
   }
 }
