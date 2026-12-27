@@ -26,11 +26,15 @@ function* turnOffDevice(action: ChangePowerModeAction) {
       action.payload.device.address.address,
     )
 
+    // `device` is as it was when the command arrived, possibly mid-transition.
+    // The 15 s timer may already have run, so writing `true` back would leave
+    // nothing to clear it and no further status would be published.
     yield put(
       updateHomeAssistant({
         ...action.payload.device,
         status: "STANDBY",
         activity: undefined, // also clear the activity when a device turns off
+        transitioning: false,
       }),
     )
   } catch (e) {

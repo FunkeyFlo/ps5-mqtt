@@ -23,7 +23,14 @@ function* confirmAwake(playactor: PlayactorClient, device: Device) {
         device.address.address,
       )
       if (checked.status === "AWAKE") {
-        yield put(updateHomeAssistant({ ...device, status: "AWAKE" }))
+        // Not transitioning, for the reason given in `turnOnDevice`.
+        yield put(
+          updateHomeAssistant({
+            ...device,
+            status: "AWAKE",
+            transitioning: false,
+          }),
+        )
         return
       }
     } catch (e) {
@@ -50,10 +57,14 @@ function* turnOnDevice(action: ChangePowerModeAction) {
       action.payload.device.address.address,
     )
 
+    // `device` is as it was when the command arrived, possibly mid-transition.
+    // The 15 s timer may already have run, so writing `true` back would leave
+    // nothing to clear it and no further status would be published.
     yield put(
       updateHomeAssistant({
         ...action.payload.device,
         status: "AWAKE",
+        transitioning: false,
       }),
     )
   } catch (e) {
