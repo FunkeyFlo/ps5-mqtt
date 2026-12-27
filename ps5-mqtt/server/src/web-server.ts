@@ -147,7 +147,9 @@ async function handleDeviceAuthentication(
     new WriteOnlyStorage(new DiskCredentialsStorage(credentialStoragePath)),
   )
 
-  const fd = await cm.getForDevice(device)
+  await cm.getForDevice(device)
 
-  debugPa(fd)
+  // Leave out the credentials this returns: people paste this log into public
+  // issues, and the keys in them control the console.
+  debug(`saved credentials for device: '${device.id}'`)
 }
