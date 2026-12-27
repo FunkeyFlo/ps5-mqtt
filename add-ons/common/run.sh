@@ -34,8 +34,8 @@ if [ ! -z $(bashio::addon.ingress_port) ]; then
     FRONTEND_PORT=$(bashio::addon.ingress_port)
 fi
 
-# configure logger
-export DEBUG="*,-mqttjs*,-mqtt-packet*,-playactor:*,-@ha:state*,-@ha:ps5:poll*,-@ha:ps5:check*"
+# configure logger; @ha:ps5-sensitive logs the MQTT password and PSN tokens
+export DEBUG="*,-@ha:ps5-sensitive:*,-mqttjs*,-mqtt-packet*,-playactor:*,-@ha:state*,-@ha:ps5:poll*,-@ha:ps5:check*"
 
 logger=$(bashio::config 'logger')
 if [ -n "$logger" ] && [ "$logger" != "null" ]; then

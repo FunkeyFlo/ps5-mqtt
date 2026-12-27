@@ -1,8 +1,8 @@
 import fs from "fs"
-import path from "path"
 
 import type { IDiscoveredDevice } from "playactor/dist/discovery/model"
 
+import { defaultLogger } from "./support/addon-logger"
 import { FakeConsole, startFakeConsole } from "./support/fake-console"
 import {
   FAKE_PIN,
@@ -11,20 +11,6 @@ import {
   startFakePairing,
 } from "./support/fake-pairing"
 import { ServerHandle, startServer } from "./support/server-harness"
-
-const ADDON_CONFIG = path.resolve(
-  __dirname,
-  "../../../add-ons/ps5-mqtt/config.yaml",
-)
-
-const defaultLogger = (): string => {
-  const [, logger] =
-    /^ {2}logger: "(.+)"$/m.exec(fs.readFileSync(ADDON_CONFIG, "utf8")) ?? []
-  if (!logger) {
-    throw new Error(`No default logger in ${ADDON_CONFIG}`)
-  }
-  return logger
-}
 
 // People paste the add-on log into public issues, and these keys let anyone on
 // the console's network control it.

@@ -80,7 +80,13 @@ function getJsonConfig(configPath: string | undefined): Partial<AppConfig> {
     const options: AppConfig = JSON.parse(optionsRaw)
     return options
   } catch (err) {
-    logError(`Received invalid options: "${optionsRaw}".`, err)
+    // The options hold the MQTT password and NPSSO tokens, and JSON.parse quotes
+    // the text around a mistake in its message, so log only where it is.
+    const [place] = /line \d+ column \d+/.exec((err as Error).message) ?? []
+    logError(
+      `Received invalid options: '${configPath}' is not valid JSON, so all options in it are ignored.` +
+        (place ? ` The mistake is at ${place}.` : ""),
+    )
     return {}
   }
 }
