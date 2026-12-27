@@ -10,6 +10,7 @@ import { createTestMqttClient, TestMqttClient } from "./mqtt-test-client"
 const SERVER_DIR = path.resolve(__dirname, "..", "..")
 const REPO_ROOT = path.resolve(SERVER_DIR, "..", "..")
 const FAKE_PLAYACTOR_DIR = path.resolve(__dirname, "..", "fake-playactor")
+const REAL_PLAYACTOR_DIR = path.resolve(__dirname, "..", "real-playactor")
 
 // Run the built server under Node's Yarn PnP runtime directly, instead of via
 // `yarn node`. `yarn node` prepends Yarn's bin-shim directory (which includes
@@ -27,6 +28,8 @@ export interface StartServerOptions {
   deviceCheckInterval?: number
   /** Forwarded to playactor as `--pass-code` when set. */
   loginPasscode?: string
+  /** Runs the real playactor instead of the fake, with these saved for it. */
+  realPlayactorCredentials?: object
 }
 
 export interface ServerHandle {
@@ -70,6 +73,16 @@ export async function startServer(
   fs.mkdirSync(fixtureDir)
   const credentialPath = path.join(tmpBase, "credentials.json")
 
+  if (options.realPlayactorCredentials) {
+    fs.writeFileSync(
+      credentialPath,
+      JSON.stringify(options.realPlayactorCredentials),
+    )
+  }
+  const playactorDir = options.realPlayactorCredentials
+    ? REAL_PLAYACTOR_DIR
+    : FAKE_PLAYACTOR_DIR
+
   const staticDevice = {
     id: deviceId,
     name: deviceId,
@@ -83,7 +96,7 @@ export async function startServer(
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    PATH: `${FAKE_PLAYACTOR_DIR}${path.delimiter}${process.env.PATH ?? ""}`,
+    PATH: `${playactorDir}${path.delimiter}${process.env.PATH ?? ""}`,
     NODE_OPTIONS: PNP_NODE_OPTIONS,
     MQTT_HOST: "localhost",
     MQTT_PORT: "1883",

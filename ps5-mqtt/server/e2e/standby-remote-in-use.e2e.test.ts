@@ -21,7 +21,7 @@ describe("standby while Remote Play is in use (e2e)", () => {
       {
         exitCode: 1,
         stderr:
-          "Registration error: 403: Forbidden: Remote is already in use\n",
+          "Error: Remote Play request failed: 403 Forbidden: Remote is already in use\n",
       },
       { exitCode: 0 },
     ])

@@ -21,7 +21,7 @@ describe("standby timeout kill (e2e)", () => {
   test("leaves no playactor running after the last standby attempt stalls", async () => {
     const rejected = {
       exitCode: 1,
-      stderr: "Registration error: 403: Forbidden: Other Error\n",
+      stderr: "Error: Remote Play control HTTP 403\n",
     }
     setFixture(server.fixtureDir, "standby", [
       rejected,
