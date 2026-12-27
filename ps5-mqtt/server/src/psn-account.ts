@@ -161,12 +161,24 @@ interface BasicPresenceResponse {
 
 const PRESENCE_REQUEST_TIMEOUT_MS = 15_000
 
+async function exchangeNpssoForCode(npsso: string): Promise<string> {
+  try {
+    new Headers({ Cookie: `npsso=${npsso}` })
+  } catch {
+    // fetch quotes a header it refuses in its error, which ends up in the log.
+    throw new Error(
+      "The configured NPSSO contains a line break or another character that an NPSSO cannot have.",
+    )
+  }
+  return psnApi.exchangeNpssoForCode(npsso)
+}
+
 async function getAccount(
   npsso: string,
   username: string | undefined,
   dispatch: Dispatch,
 ): Promise<PsnAccount> {
-  const accessCode = await psnApi.exchangeNpssoForCode(npsso)
+  const accessCode = await exchangeNpssoForCode(npsso)
 
   const authorization = await psnApi.exchangeCodeForAccessToken(accessCode)
   const authInfo = convertAuthResponseToAuthInfo(authorization)
@@ -348,7 +360,7 @@ async function getRefreshedAccountAuthInfo({
     return convertAuthResponseToAuthInfo(authResponse)
   }
 
-  const accessCode = await psnApi.exchangeNpssoForCode(npsso)
+  const accessCode = await exchangeNpssoForCode(npsso)
   const authResponse = await psnApi.exchangeCodeForAccessToken(accessCode)
   return convertAuthResponseToAuthInfo(authResponse)
 }

@@ -76,12 +76,21 @@ function getJsonConfig(configPath: string | undefined): Partial<AppConfig> {
   }
   const optionsRaw = fs.readFileSync(configPath, { encoding: "utf-8" })
   logSensitive(optionsRaw)
+  return parseOptions<Partial<AppConfig>>(optionsRaw, `'${configPath}'`) ?? {}
+}
+
+function parseOptions<T>(text: string, source: string): T | undefined {
   try {
-    const options: AppConfig = JSON.parse(optionsRaw)
-    return options
+    return JSON.parse(text)
   } catch (err) {
-    logError(`Received invalid options: "${optionsRaw}".`, err)
-    return {}
+    // These options hold the MQTT password and NPSSO tokens, and JSON.parse
+    // quotes the text around a mistake in its message, so log only where it is.
+    const [place] = /line \d+ column \d+/.exec((err as Error).message) ?? []
+    logError(
+      `Received invalid options: ${source} is not valid JSON, so it is ignored.` +
+        (place ? ` The mistake is at ${place}.` : ""),
+    )
+    return undefined
   }
 }
 
@@ -135,7 +144,9 @@ function getEnvConfig(): Partial<AppConfig> {
       ? parseInt(ACCOUNT_IDLE_CHECK_INTERVAL, 10)
       : undefined,
 
-    psn_accounts: PSN_ACCOUNTS ? JSON.parse(PSN_ACCOUNTS) : undefined,
+    psn_accounts: PSN_ACCOUNTS
+      ? parseOptions<AppConfig.PsnAccountInfo[]>(PSN_ACCOUNTS, "PSN_ACCOUNTS")
+      : undefined,
     include_ps4_devices: Boolean(INCLUDE_PS4_DEVICES)
       ? JSON.parse(INCLUDE_PS4_DEVICES)
       : undefined,

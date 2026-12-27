@@ -37,6 +37,10 @@ export interface StartServerOptions {
   realPlayactorCredentials?: object
   /** The add-on's `logger` option; nothing is logged without it. */
   logger?: string
+  /** What the options file holds; the server gets no options file without it. */
+  optionsFile?: string
+  /** The PSN_ACCOUNTS environment variable of the Docker setup. */
+  psnAccounts?: string
   /** Where discovery looks for consoles, instead of on the whole network. */
   discoveryAddress?: string
   /** Sends the server's PSN sign-in here instead of to PSN. */
@@ -127,6 +131,8 @@ export async function startServer(
     MQTT_HOST: "localhost",
     MQTT_PORT: "1883",
     CREDENTIAL_STORAGE_PATH: credentialPath,
+    // Without it the server keeps PSN tokens in the developer's home folder.
+    PSN_AUTH_STORE_DIR: tmpBase,
     PLAYACTOR_FIXTURE_DIR: fixtureDir,
     STATIC_DEVICES: JSON.stringify([staticDevice]),
     DISCOVERY_TOPIC: "homeassistant",
@@ -142,6 +148,13 @@ export async function startServer(
   }
   if (options.logger !== undefined) {
     env.DEBUG = options.logger
+  }
+  if (options.optionsFile !== undefined) {
+    env.CONFIG_PATH = path.join(tmpBase, "options.json")
+    fs.writeFileSync(env.CONFIG_PATH, options.optionsFile)
+  }
+  if (options.psnAccounts !== undefined) {
+    env.PSN_ACCOUNTS = options.psnAccounts
   }
   if (options.discoveryAddress !== undefined) {
     env.DEVICE_DISCOVERY_BROADCAST_ADDRESS = options.discoveryAddress
