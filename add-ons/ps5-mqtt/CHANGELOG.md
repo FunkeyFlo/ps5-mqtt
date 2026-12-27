@@ -1,3 +1,8 @@
+## 1.9.12 - 2026-12-27
+
+## What’s changed
+- fix(server): stop writing console keys to the log when pairing @andrew-codes (#742)
+
 ## 1.9.11 - 2026-12-27
 
 ## What’s changed
