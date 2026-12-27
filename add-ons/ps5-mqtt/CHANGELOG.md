@@ -1,3 +1,9 @@
+## 1.9.11 - 2026-12-27
+
+## What’s changed
+- fix(server): make standby succeed on the first attempt again @andrew-codes (#740)
+- fix(server): keep publishing console status after a second power command @andrew-codes (#741)
+
 ## 1.9.10 - 2026-12-25
 
 ## What’s changed
