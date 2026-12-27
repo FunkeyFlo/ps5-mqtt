@@ -1,3 +1,8 @@
+## 1.9.13 - 2026-12-27
+
+## What’s changed
+- fix(server): keep the MQTT password and PSN tokens out of the log @andrew-codes (#743)
+
 ## 1.9.12 - 2026-12-27
 
 ## What’s changed
