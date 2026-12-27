@@ -16,8 +16,8 @@ export interface PlayactorClientSettings {
   /**
    * Pauses between standby attempts when the console rejects the Remote Play
    * control session (see `isControlSessionRejection`), says Remote Play is
-   * already in use, or playactor does not complete (see
-   * `PlayactorKilledError`). One entry per retry, so the default allows three
+   * already in use, drops or refuses the connection, or playactor does not
+   * complete (see `PlayactorKilledError`). One entry per retry, so the default allows three
    * attempts in total. Overridable for tests.
    */
   standbyRetryDelaysMs?: readonly number[]
@@ -51,10 +51,9 @@ const WAKE_NOT_CONFIRMED_STDERR = "Device didn't wake in time"
 // https://github.com/FunkeyFlo/ps5-mqtt/issues/701
 // The console intermittently answers `/sie/ps5/rp/sess/init` and then rejects
 // `/sie/ps5/rp/sess/ctrl` with `403` and `rp-application-reason: 80108bff`
-// (playactor reports it as "Registration error: 403: Forbidden: Other Error";
-// 80108bff is not a code playactor knows, it falls into its catch-all). In
-// the report the same command succeeded when repeated two minutes later, so
-// the whole `playactor standby` (fresh discovery, fresh session nonce, fresh
+// (playactor reports any rejection there as "Remote Play control HTTP 403",
+// without the reason). In the report the same command succeeded when repeated
+// two minutes later, so the whole `playactor standby` (fresh discovery, fresh session nonce, fresh
 // ctrl request) is repeated a bounded number of times with a growing pause.
 // Why the console rejects the session is not established; the pauses are a
 // guess at "long enough for a console that has just woken to settle".
@@ -70,6 +69,11 @@ const WAKE_NOT_CONFIRMED_STDERR = "Device didn't wake in time"
 // `rp-application-reason: 80108b10` ("Remote is already in use") for a while.
 // Both reporters found standby working 20-30s after restarting the add-on,
 // which the pauses already span, so that rejection is retried with them too.
+//
+// https://github.com/FunkeyFlo/ps5-mqtt/issues/739
+// The console can also drop or refuse the Remote Play connection for a moment.
+// playactor does not repeat its `/sess/ctrl` request, so those failures are
+// retried here with the same pauses.
 const DEFAULT_STANDBY_RETRY_DELAYS_MS: readonly number[] = [10000, 30000]
 
 // Every playactor child gets the shim from ./preload.ts (built next to
@@ -86,15 +90,18 @@ const PLAYACTOR_ENV: NodeJS.ProcessEnv = {
     .join(" "),
 }
 
-// Matches the failure `playactor` prints when `/sess/ctrl` is rejected with a
-// reason code it has no specific message for. Other 403 reasons (invalid PIN,
-// Remote Play crashed, ...) carry their own text and, apart from
-// `REMOTE_IN_USE`, are not retried: repeating those cannot help.
+// A rejected control session. At `/sess/ctrl` playactor names no reason, so
+// every 403 there is retried, a wrong key or a crashed Remote Play included.
+// At `/sess/init` it does name one: only its catch-all and `REMOTE_IN_USE` are
+// retried, as repeating the others (invalid PIN, ...) cannot help.
 const CONTROL_SESSION_REJECTION =
-  /Registration error: 403: Forbidden: Other Error/
+  /Remote Play control HTTP 403|Remote Play request failed: 403 Forbidden: Other Error/
 
 const REMOTE_IN_USE =
-  /Registration error: 403: Forbidden: Remote is already in use/
+  /Remote Play request failed: 403 Forbidden: Remote is already in use/
+
+const CONNECTION_LOST =
+  /ECONNREFUSED|ECONNRESET|socket hang up|Control socket closed before handover/
 
 const failureMatches = (error: unknown, pattern: RegExp): boolean =>
   typeof error === "string"
@@ -310,9 +317,11 @@ export function createPlayactorClient({
           ? "The console rejected the control session"
           : failureMatches(error, REMOTE_IN_USE)
             ? "The console still holds a Remote Play session"
-            : error instanceof PlayactorKilledError
-              ? "playactor did not complete"
-              : undefined
+            : failureMatches(error, CONNECTION_LOST)
+              ? "The console did not keep the connection"
+              : error instanceof PlayactorKilledError
+                ? "playactor did not complete"
+                : undefined
         const willRetry = retryReason !== undefined && retryDelay !== undefined
         debug(
           `standby for ${ip} failed (attempt ${attempt}/${maxAttempts}, ` +

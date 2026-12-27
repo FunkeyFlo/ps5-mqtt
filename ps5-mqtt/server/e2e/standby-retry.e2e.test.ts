@@ -19,7 +19,7 @@ describe("standby retry (e2e)", () => {
     setFixture(server.fixtureDir, "standby", [
       {
         exitCode: 1,
-        stderr: "Registration error: 403: Forbidden: Other Error\n",
+        stderr: "Error: Remote Play control HTTP 403\n",
       },
       { exitCode: 0 },
     ])

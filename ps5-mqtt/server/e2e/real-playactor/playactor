@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+"use strict"
+
+// The playactor this server depends on, as the add-on image has it on PATH.
+// This file belongs to the server workspace, so Yarn PnP resolves the version
+// the lockfile names.
+require("playactor/dist/cli/index.js")

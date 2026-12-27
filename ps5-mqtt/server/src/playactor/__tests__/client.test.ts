@@ -260,12 +260,12 @@ describe("PlayactorClient", () => {
   // https://github.com/FunkeyFlo/ps5-mqtt/issues/701
   // A faithful fake of the reported console: `/sess/init` answers, then
   // `/sess/ctrl` is rejected with 403 / 80108bff on the first attempt (which
-  // playactor prints as "Registration error: 403: Forbidden: Other Error") and
-  // accepted on the next. The same stderr the user saw is replayed here.
+  // playactor prints as "Remote Play control HTTP 403") and
+  // accepted on the next.
   describe("standby when the console rejects the control session", () => {
     const CTRL_REJECTED = runResult({
       status: 1,
-      stderr: "Registration error: 403: Forbidden: Other Error\n",
+      stderr: "Error: Remote Play control HTTP 403\n",
     })
     const retryingClient = createPlayactorClient({
       credentialStoragePath: CREDENTIAL_PATH,
@@ -300,7 +300,7 @@ describe("PlayactorClient", () => {
       mockRun.mockReturnValue(CTRL_REJECTED)
 
       await expect(retryingClient.standby(IP)).rejects.toBe(
-        "Registration error: 403: Forbidden: Other Error\n",
+        "Error: Remote Play control HTTP 403\n",
       )
       expect(mockRun).toHaveBeenCalledTimes(3)
     })
@@ -308,7 +308,7 @@ describe("PlayactorClient", () => {
     test.each([
       [
         "a different 403 reason",
-        "Registration error: 403: Forbidden: Registration failed, probably invalid PIN",
+        "Error: Remote Play request failed: 403 Forbidden: Registration failed, probably invalid PIN\n",
       ],
       ["a missing passcode", "PASSCODE_IS_NEEDED"],
       ["an unreachable console", "Error: Could not find device"],
@@ -317,6 +317,43 @@ describe("PlayactorClient", () => {
 
       await expect(retryingClient.standby(IP)).rejects.toBe(stderr)
       expect(mockRun).toHaveBeenCalledTimes(1)
+    })
+
+    // https://github.com/FunkeyFlo/ps5-mqtt/issues/739
+    // First lines of what playactor 0.5.2 writes when the console refuses,
+    // resets or closes the connection; the last is the message its source
+    // throws when the control socket closes early.
+    test.each([
+      "RequestError: connect ECONNREFUSED 127.0.0.1:9295\n",
+      "RequestError: read ECONNRESET\n",
+      "RequestError: socket hang up\n",
+      "Error: read ECONNRESET\n",
+      "Error: socket hang up\n",
+      "Error: Control socket closed before handover\n",
+    ])("repeats the standby after %j", async (stderr) => {
+      mockRun
+        .mockReturnValueOnce(runResult({ status: 1, stderr }))
+        .mockReturnValueOnce(runResult({ status: 0 }))
+
+      await expect(retryingClient.standby(IP)).resolves.toBeUndefined()
+      expect(mockRun).toHaveBeenCalledTimes(2)
+    })
+
+    // https://github.com/FunkeyFlo/ps5-mqtt/issues/739
+    // The same rejections as playactor 0.5.2 words them at `/sess/init`.
+    test("repeats the standby when session init rejects the session", async () => {
+      mockRun
+        .mockReturnValueOnce(
+          runResult({
+            status: 1,
+            stderr:
+              "Error: Remote Play request failed: 403 Forbidden: Other Error\n",
+          }),
+        )
+        .mockReturnValueOnce(runResult({ status: 0 }))
+
+      await expect(retryingClient.standby(IP)).resolves.toBeUndefined()
+      expect(mockRun).toHaveBeenCalledTimes(2)
     })
 
     // https://github.com/FunkeyFlo/ps5-mqtt/issues/712
@@ -369,7 +406,7 @@ describe("PlayactorClient", () => {
           runResult({
             status: 1,
             stderr:
-              "Registration error: 403: Forbidden: Remote is already in use\n",
+              "Error: Remote Play request failed: 403 Forbidden: Remote is already in use\n",
           }),
         )
         .mockReturnValueOnce(runResult({ status: 0 }))
@@ -428,14 +465,10 @@ describe("PlayactorClient", () => {
   describe("isControlSessionRejection", () => {
     test("matches only the generic 403 rejection", () => {
       expect(
-        isControlSessionRejection(
-          "Registration error: 403: Forbidden: Other Error",
-        ),
+        isControlSessionRejection("Error: Remote Play control HTTP 403"),
       ).toBe(true)
       expect(
-        isControlSessionRejection(
-          new Error("Registration error: 403: Forbidden: Other Error"),
-        ),
+        isControlSessionRejection(new Error("Remote Play control HTTP 403")),
       ).toBe(true)
       expect(
         isControlSessionRejection("Registration error: 403: Forbidden"),
