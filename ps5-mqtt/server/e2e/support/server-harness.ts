@@ -39,6 +39,8 @@ export interface StartServerOptions {
   logger?: string
   /** What the options file holds; the server gets no options file without it. */
   optionsFile?: string
+  /** The PSN_ACCOUNTS environment variable of the Docker setup. */
+  psnAccounts?: string
   /** Where discovery looks for consoles, instead of on the whole network. */
   discoveryAddress?: string
   /** Sends the server's PSN sign-in here instead of to PSN. */
@@ -150,6 +152,9 @@ export async function startServer(
   if (options.optionsFile !== undefined) {
     env.CONFIG_PATH = path.join(tmpBase, "options.json")
     fs.writeFileSync(env.CONFIG_PATH, options.optionsFile)
+  }
+  if (options.psnAccounts !== undefined) {
+    env.PSN_ACCOUNTS = options.psnAccounts
   }
   if (options.discoveryAddress !== undefined) {
     env.DEVICE_DISCOVERY_BROADCAST_ADDRESS = options.discoveryAddress

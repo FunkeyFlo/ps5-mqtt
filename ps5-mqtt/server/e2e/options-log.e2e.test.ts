@@ -65,6 +65,19 @@ describe("the secrets in the options (e2e)", () => {
     expect(server.log()).not.toContain(NPSSO)
   })
 
+  // Node.js prints the text it could not parse when a mistake stops the server.
+  test("stay out of the log when PSN_ACCOUNTS has a comma too many, which is not valid JSON", async () => {
+    server = await startServer({
+      logger: defaultLogger(),
+      psnAccounts: `[{"username": "MyPsnUser", "npsso":"${NPSSO}",}]`,
+      fakePsnUrl: psn.url,
+    })
+    await server.stop()
+
+    expect(server.log()).toContain("PSN_ACCOUNTS is not valid JSON")
+    expect(server.log()).not.toContain(NPSSO)
+  })
+
   test("stay out of the log when the NPSSO is pasted with a line break in it", async () => {
     const [start, end] = [NPSSO.slice(0, 40), NPSSO.slice(40)]
     server = await startServer({
