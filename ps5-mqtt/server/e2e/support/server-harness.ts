@@ -41,8 +41,8 @@ export interface StartServerOptions {
   optionsFile?: string
   /** The PSN_ACCOUNTS environment variable of the Docker setup. */
   psnAccounts?: string
-  /** Where discovery looks for consoles, instead of on the whole network. */
-  discoveryAddress?: string
+  /** Where the stand-in console is; without it, discovery finds none. */
+  discoveryAddress?: "127.0.0.1"
   /** Sends the server's PSN sign-in here instead of to PSN. */
   fakePsnUrl?: string
 }
@@ -136,8 +136,13 @@ export async function startServer(
     PLAYACTOR_FIXTURE_DIR: fixtureDir,
     STATIC_DEVICES: JSON.stringify([staticDevice]),
     DISCOVERY_TOPIC: "homeassistant",
-    // Suppress real UDP discovery / PSN polling during the test.
+    // The server searches once as it starts, whatever the interval. Nothing
+    // answers on 127.0.0.2, so it finds neither a real console on this network
+    // nor the stand-in on 127.0.0.1. It would check either one in turn with the
+    // seeded device, and one that is slow to answer holds up the other.
+    DEVICE_DISCOVERY_BROADCAST_ADDRESS: options.discoveryAddress ?? "127.0.0.2",
     DEVICE_DISCOVERY_INTERVAL: "3600000",
+    // Suppress PSN polling during the test.
     ACCOUNT_CHECK_INTERVAL: "3600000",
     DEVICE_CHECK_INTERVAL: String(options.deviceCheckInterval ?? 3600000),
     FRONTEND_PORT: String(frontendPort),
@@ -155,9 +160,6 @@ export async function startServer(
   }
   if (options.psnAccounts !== undefined) {
     env.PSN_ACCOUNTS = options.psnAccounts
-  }
-  if (options.discoveryAddress !== undefined) {
-    env.DEVICE_DISCOVERY_BROADCAST_ADDRESS = options.discoveryAddress
   }
   if (options.fakePsnUrl !== undefined) {
     env.FAKE_PSN_URL = options.fakePsnUrl
