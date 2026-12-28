@@ -4,8 +4,9 @@ import path from "path"
 
 // The published images have to run the Node.js release the project builds and
 // tests on: package.json's engines.node, which CI's setup-node reads. The
-// Dockerfiles name their Node.js image on their own, so only this check keeps
-// the two equal.
+// Dockerfiles name their Node.js image on their own. sync-node-version.yml
+// moves package.json along with Dependabot's updates to them; for any other
+// edit, only this check keeps the two equal.
 //
 // PS5_MQTT_IMAGE names a built image: the add-on or the standalone one.
 const image = process.env.PS5_MQTT_IMAGE

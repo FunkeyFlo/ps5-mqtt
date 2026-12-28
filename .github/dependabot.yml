@@ -6,6 +6,30 @@ updates:
       - ./ps5-mqtt/*
     schedule:
       interval: "weekly"
+  # The Node.js version in both images, moved together. sync-node-version.yml
+  # then copies it to package.json's engines.node on the same pull request.
+  # A new major version is a manual change.
+  - package-ecosystem: "docker"
+    directories:
+      - "/add-ons/common"
+      - "/ps5-mqtt/server"
+    schedule:
+      interval: "daily"
+    # Only Node.js: Dependabot also reads the add-on's BUILD_FROM, but that
+    # version is repeated in the workflows and in the Node.js tag's Alpine
+    # release, which it would leave behind.
+    allow:
+      - dependency-name: "node"
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      node:
+        patterns:
+          - "node"
+    # These updates carry security fixes. Unset, Dependabot waits three days.
+    cooldown:
+      default-days: 0
   # Third-party actions are pinned to commits, so a pin only moves when one of
   # these updates is merged. Updates wait a week. New major versions are not
   # offered and need a manual change.
