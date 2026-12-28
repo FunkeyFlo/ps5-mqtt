@@ -19,7 +19,7 @@ import reducer, {
   setPowerMode,
   updateAccount,
 } from "./redux"
-import { Dispatch, SwitchStatus } from "./redux/types"
+import { Dispatch } from "./redux/types"
 import { MQTT_CLIENT, PLAYACTOR_CLIENT, Settings, SETTINGS } from "./services"
 import { registerShutdownHandlers } from "./shutdown"
 import { createErrorLogger } from "./util/error-logger"
@@ -188,8 +188,14 @@ export async function run() {
         const devices = getDeviceRegistry(store.getState())
         const device = devices[deviceId]
         if (device !== undefined && deviceProperty === "power") {
-          const data = payload.toString()
-          store.dispatch(setPowerMode(device, data as SwitchStatus))
+          const mode = payload.toString()
+          // Any power command stops the polling, and only a wake or a standby
+          // starts it again.
+          if (mode !== "AWAKE" && mode !== "STANDBY") {
+            debugMqtt(`Ignored ${topic}: send AWAKE or STANDBY`)
+            return
+          }
+          store.dispatch(setPowerMode(device, mode))
         }
       }
     })
