@@ -61,3 +61,12 @@ updates:
           - "home-assistant/builder*"
     cooldown:
       default-days: 7
+  # The QEMU and BuildKit images that image builds run are pinned to digests, so
+  # a pin only moves when one of these updates is merged. CI builds the
+  # standalone image with the new images first.
+  - package-ecosystem: "docker-compose"
+    directory: "/.github/actions/build-images"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
