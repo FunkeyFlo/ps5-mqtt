@@ -4,12 +4,12 @@ import path from "path"
 
 import { runPlayactor } from "../run-playactor"
 
-// The e2e suite's stand-in for the playactor CLI; a fixture with `stallMs`
-// makes it wait silently, the way `playactor standby` waits for the console
-// to close the Remote Play socket.
-const FAKE_PLAYACTOR = path.resolve(
+// Holds the e2e suite's stand-in for the playactor CLI; a fixture with
+// `stallMs` makes it wait silently, the way `playactor standby` waits for the
+// console to close the Remote Play socket.
+const FAKE_PLAYACTOR_DIR = path.resolve(
   __dirname,
-  "../../../e2e/fake-playactor/playactor",
+  "../../../e2e/fake-playactor",
 )
 
 const isRunning = (pid: number): boolean => {
@@ -41,8 +41,11 @@ describe("runPlayactor", () => {
       JSON.stringify({ stallMs: 60000 }),
     )
 
-    const run = runPlayactor(`${FAKE_PLAYACTOR} standby --ip 127.0.0.1`, 1000, {
+    // By name, as the server calls it: a shell reads the command, and would
+    // split a full path at a space in the checkout's path.
+    const run = runPlayactor("playactor standby --ip 127.0.0.1", 1000, {
       ...process.env,
+      PATH: `${FAKE_PLAYACTOR_DIR}${path.delimiter}${process.env.PATH ?? ""}`,
       PLAYACTOR_FIXTURE_DIR: fixtureDir,
     })
 
