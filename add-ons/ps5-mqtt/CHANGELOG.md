@@ -1,3 +1,16 @@
+## 1.9.14 - 2026-12-28
+
+## What’s changed
+- chore(server): run the E2E tests from a checkout path with spaces @andrew-codes (#744)
+- chore(server): run the playactor timeout test from a path with spaces @andrew-codes (#746)
+- chore(ci): delete the temporary images each build leaves behind @andrew-codes (#745)
+- chore(ci): keep the Node.js version current automatically @andrew-codes (#747)
+- fix(server): keep polling after an unknown power payload @andrew-codes (#748)
+- fix: ship the dependency versions in yarn.lock in both images @andrew-codes (#749)
+- chore(server): keep the E2E tests' console search on loopback @andrew-codes (#752)
+- fix: drop the compilers, git and Python from the add-on image @andrew-codes (#754)
+- chore(ci): pin the QEMU and BuildKit images that builds run @andrew-codes (#753)
+
 ## 1.9.13 - 2026-12-27
 
 ## What’s changed
