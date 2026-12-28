@@ -1,0 +1,28 @@
+name: Read pinned build images
+description: Output the QEMU and BuildKit images pinned in compose.yaml
+
+outputs:
+  qemu:
+    description: Image for docker/setup-qemu-action's image input
+    value: ${{ steps.images.outputs.qemu }}
+  buildkit:
+    description: Image for docker/setup-buildx-action's image driver option
+    value: ${{ steps.images.outputs.buildkit }}
+
+runs:
+  using: composite
+  steps:
+    - name: 📌 Read pinned images
+      id: images
+      shell: bash
+      run: |
+        for service in qemu buildkit; do
+          image="$(docker compose --file "$GITHUB_ACTION_PATH/compose.yaml" config --images "$service")"
+          # The setup actions fall back to a moving tag when their image is
+          # empty, so a pin that is missing or has no digest has to stop the job.
+          if [[ ! "$image" =~ @sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::The $service image is not pinned to a digest: '$image'"
+            exit 1
+          fi
+          echo "$service=$image" | tee -a "$GITHUB_OUTPUT"
+        done
