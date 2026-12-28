@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Deletes the container packages that hold the intermediate -build images. The
-# add-on image is promoted from them into its own package, so nothing pulls
+# Deletes the container packages that hold the per-arch -build images. The
+# add-on image is assembled from them in its own package, so nothing pulls
 # them afterwards. Exits non-zero if any of them is still there at the end.
 #
 # Environment variables:
-#   BUILD_IMAGE_NAME         The combined -build package. The per-arch packages
-#                            are named <arch>-<BUILD_IMAGE_NAME>.
+#   BUILD_IMAGE_NAME         The packages are named <arch>-<BUILD_IMAGE_NAME>.
 #   ARCHITECTURES            JSON array of the architectures that were built.
 #   GITHUB_REPOSITORY_OWNER  Set automatically by Actions.
 #   GH_TOKEN                 A token with packages: write, from a repository
@@ -16,7 +15,7 @@ set -euo pipefail
 
 # The names are spelled out because GitHub refuses to list an account's
 # packages for a workflow token (HTTP 400).
-packages=("$BUILD_IMAGE_NAME")
+packages=()
 for arch in $(jq -r '.[]' <<< "$ARCHITECTURES"); do
   packages+=("${arch}-${BUILD_IMAGE_NAME}")
 done
