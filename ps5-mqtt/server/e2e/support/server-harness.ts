@@ -22,7 +22,7 @@ const REDIRECT_PSN_URL = pathToFileURL(
 // the real `playactor` binary) to PATH, shadowing our fake; spawning node
 // ourselves keeps our fake-playactor dir first on PATH.
 const PNP_NODE_OPTIONS =
-  `--require ${path.join(REPO_ROOT, ".pnp.cjs")}` +
+  `--require "${path.join(REPO_ROOT, ".pnp.cjs")}"` +
   ` --experimental-loader ${pathToFileURL(path.join(REPO_ROOT, ".pnp.loader.mjs")).href}`
 
 export interface StartServerOptions {
