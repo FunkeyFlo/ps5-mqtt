@@ -1,0 +1,74 @@
+---
+name: Sync Node.js version
+
+# Dependabot can move the Node.js tag in the Dockerfiles but not package.json's
+# engines.node, and the image test needs the two equal. This finishes
+# Dependabot's pull request so both sides land together.
+
+# yamllint disable-line rule:truthy
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - add-ons/common/Dockerfile
+      - ps5-mqtt/server/Dockerfile
+
+# Nothing by default; each job asks for what it uses.
+permissions: {}
+
+# No concurrency group: the push below makes another run of this workflow, held
+# for approval. In a cancelling group, that run could stop this one before it
+# starts CI.
+jobs:
+  sync:
+    name: 🔄 Copy the images' Node.js version to package.json
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # start CI
+      contents: write # push to Dependabot's branch
+    steps:
+      - name: ⤵ Check out Dependabot's branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: 🔄 Copy the version
+        id: node
+        run: |
+          set -euo pipefail
+          node_version() {
+            sed -nE 's/^FROM node:([0-9]+\.[0-9]+\.[0-9]+)-alpine.*$/\1/p' "$1"
+          }
+          addon=$(node_version add-ons/common/Dockerfile)
+          standalone=$(node_version ps5-mqtt/server/Dockerfile)
+          if [ -z "$addon" ] || [ "$addon" != "$standalone" ]; then
+            echo "::error::The Dockerfiles must name the same Node.js version." \
+              "Add-on: '$addon', standalone: '$standalone'."
+            exit 1
+          fi
+          npm pkg set "engines.node=$addon"
+          echo "version=$addon" >> "$GITHUB_OUTPUT"
+
+      - name: 🙌 Commit package.json
+        id: commit
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
+        with:
+          # "[dependabot skip]" lets Dependabot still rebase or replace this
+          # branch; without it, Dependabot leaves a branch others pushed to.
+          commit_message: >-
+            chore(deps): set engines.node to ${{ steps.node.outputs.version }}
+            [dependabot skip]
+          file_pattern: package.json
+
+      - name: 🚀 Start CI on the new commit
+        # GitHub holds the pull request runs of a workflow's own push until
+        # someone approves them. A dispatched run starts by itself, and its
+        # checks show on the pull request.
+        if: steps.commit.outputs.changes_detected == 'true'
+        env:
+          BRANCH: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref "$BRANCH"
