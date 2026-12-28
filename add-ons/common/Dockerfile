@@ -13,23 +13,22 @@ ENV LANG=C.UTF-8
 ARG BUILD_VERSION
 
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
-COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 
 RUN apk add --no-cache --virtual .build-dependencies \
     make gcc g++ linux-headers udev git python3 && \
-    apk add --no-cache libstdc++ && \
-    ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
-    ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+    apk add --no-cache libstdc++
 
 RUN mkdir -p ~/.config/playactor
 
 RUN mkdir -p /app/ps5-mqtt
 
-COPY ps5-mqtt/server/.packaged/ ./app/ps5-mqtt/
-COPY run.sh ./app/ps5-mqtt/run.sh
+# The server's dependencies, installed from yarn.lock by `yarn package`. Do not
+# run `npm install` here: npm does not read yarn.lock. ADD unpacks the tar and,
+# without --chown, keeps the user id of whoever packaged it.
+ADD --chown=0:0 ps5-mqtt/server/.packaged/node_modules.tar ./app/ps5-mqtt/server/
 
-RUN cd /app/ps5-mqtt/server && \
-    npm install --omit=dev --omit=optional
+COPY ps5-mqtt/server/.packaged/app/ ./app/ps5-mqtt/
+COPY run.sh ./app/ps5-mqtt/run.sh
 
 # The server matches playactor's error text, so the CLI it shells out to has to
 # be the copy it depends on, not whatever release is newest at build time.
