@@ -2,7 +2,7 @@
 #
 # Unlike the Home Assistant add-on image (see add-ons/common/Dockerfile) this
 # image is built on the official Node.js Alpine image and does not bundle the
-# Home Assistant specific tooling (bashio, python3, git, build toolchain, ...).
+# Home Assistant specific tooling (bashio, ...).
 #
 # The build context is the server workspace (ps5-mqtt/server). The ready-to-ship
 # application tree is produced by `yarn package` into `.packaged/` and is copied
