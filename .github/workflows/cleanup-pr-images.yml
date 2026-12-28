@@ -7,6 +7,12 @@ on:
     types:
       - closed
 
+# CI's group for this PR: closing it cancels a CI run that would otherwise push
+# the image again after this workflow has deleted it.
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 permissions:
   packages: write
 
@@ -15,30 +21,34 @@ jobs:
     name: 🧹 Delete pr-${{ github.event.pull_request.number }} images
     runs-on: ubuntu-latest
     steps:
-      - name: 🧹 Delete pr-${{ github.event.pull_request.number }} image tags
-        # Package/version deletion is not supported by GITHUB_TOKEN, so this
-        # needs a classic PAT with read:packages + delete:packages scopes.
-        continue-on-error: true
+      - name: 🧹 Delete pr-${{ github.event.pull_request.number }} image
+        # ps5-mqtt is the only package CI pushes PR tags to; the HA add-on is
+        # only ever pulled by the version pinned in its config.yaml, so CI
+        # never pushes a pr-N tag for it.
         env:
-          GH_TOKEN: ${{ secrets.DELETE_INTERMEDIATE_PACKAGES_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           TAG: pr-${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          versions="/users/${GITHUB_REPOSITORY_OWNER}/packages/container/ps5-mqtt/versions"
 
-          # ps5-mqtt is the only consumer package CI pushes PR tags to; the HA
-          # add-on is only ever pulled by the version pinned in its
-          # config.yaml, so CI never pushes a pr-N tag for it.
-          packages="ps5-mqtt"
+          match=$(gh api "${versions}?per_page=100" --paginate --jq '
+            .[]
+            | select(.metadata.container.tags | index(env.TAG))
+            | "\(.id) \(.metadata.container.tags - [env.TAG] | join(" "))"')
 
-          for pkg in $packages; do
-            enc=$(jq -rn --arg p "$pkg" '$p|@uri')
-            ids=$(gh api "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${enc}/versions" \
-              --paginate \
-              --jq ".[] | select(.metadata.container.tags | index(\"${TAG}\")) | .id" \
-              2>/dev/null || true)
-            for id in $ids; do
-              echo "Deleting ${pkg} version ${id} (tagged ${TAG})"
-              gh api -X DELETE \
-                "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${enc}/versions/${id}" || true
-            done
-          done
+          # Fork and Dependabot PRs build the image without pushing it.
+          if [ -z "$match" ]; then
+            echo "No image is tagged ${TAG}"
+            exit 0
+          fi
+
+          read -r id other_tags <<< "$match"
+          if [ -n "$other_tags" ]; then
+            # Deleting a version removes every tag on it.
+            echo "::error::Kept version ${id}: it is tagged ${TAG} and also ${other_tags}"
+            exit 1
+          fi
+
+          gh api -X DELETE "${versions}/${id}"
+          echo "Deleted version ${id}, tagged ${TAG}"
