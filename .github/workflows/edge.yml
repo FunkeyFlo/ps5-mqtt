@@ -288,25 +288,23 @@ jobs:
           digest="$(jq -r '.["containerimage.descriptor"].digest' "${metadata_file}")"
           cosign sign --yes "${REGISTRY_PREFIX}/${IMAGE_NAME}@${digest}"
 
+  # A job of its own, so a refused deletion turns the run red without failing
+  # the job that published the image.
+  cleanup:
+    name: 🧹 Delete intermediate -build packages
+    needs: manifest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: ⤵ Check out repository
+        uses: actions/checkout@v7
+
       - name: 🧹 Delete intermediate -build packages
-        # The per-arch and combined -build images only exist so imagetools can
-        # stitch the multi-arch manifest; once promoted they're dead weight and
-        # should never be visible to users. Cleanup failure must not fail the
-        # build. Package deletion is not supported by GITHUB_TOKEN, so this
-        # needs a classic PAT with read:packages + delete:packages scopes.
-        continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.DELETE_INTERMEDIATE_PACKAGES_TOKEN }}
-        run: |
-          set -euo pipefail
-          pkgs=$(gh api "/users/${GITHUB_REPOSITORY_OWNER}/packages?package_type=container" \
-            --paginate --jq '.[].name' | grep -F "${BUILD_IMAGE_NAME}" || true)
-          [ -z "$pkgs" ] && { echo "No -build packages found"; exit 0; }
-          while IFS= read -r pkg; do
-            enc=$(jq -rn --arg p "$pkg" '$p|@uri')
-            echo "Deleting intermediate package ${pkg}"
-            gh api -X DELETE "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${enc}"
-          done <<< "$pkgs"
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/delete-build-packages.sh
 
   standalone:
     name: 🐳 Build & Publish standalone image - Edge

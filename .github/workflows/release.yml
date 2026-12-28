@@ -305,26 +305,26 @@ jobs:
 
           cosign sign --yes "${REGISTRY_PREFIX}/${IMAGE_NAME}:${tags[0]}"
 
+  # Keep this job out of `rollback`'s needs: a refused deletion must turn the
+  # run red, but the release has shipped and must not be rolled back for it.
+  cleanup:
+    name: 🧹 Delete intermediate -build packages
+    needs: [version, manifest]
+    if: ${{ needs.version.outputs.should_publish == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
       - name: 🧹 Delete intermediate -build packages
-        # The per-arch and combined -build images only exist so imagetools can
-        # stitch the multi-arch manifest; once promoted they're dead weight and
-        # should never be visible to users. Cleanup failure must not fail the
-        # release. Package deletion is not supported by GITHUB_TOKEN, so this
-        # needs a classic PAT with read:packages + delete:packages scopes.
-        if: ${{ needs.version.outputs.should_publish == 'true' }}
-        continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.DELETE_INTERMEDIATE_PACKAGES_TOKEN }}
-        run: |
-          set -euo pipefail
-          pkgs=$(gh api "/users/${GITHUB_REPOSITORY_OWNER}/packages?package_type=container" \
-            --paginate --jq '.[].name' | grep -F "${BUILD_IMAGE_NAME}" || true)
-          [ -z "$pkgs" ] && { echo "No -build packages found"; exit 0; }
-          while IFS= read -r pkg; do
-            enc=$(jq -rn --arg p "$pkg" '$p|@uri')
-            echo "Deleting intermediate package ${pkg}"
-            gh api -X DELETE "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${enc}"
-          done <<< "$pkgs"
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/delete-build-packages.sh
 
   standalone:
     name: 🐳 Build & Publish standalone image
