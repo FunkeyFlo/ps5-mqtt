@@ -22,11 +22,12 @@ RUN apk add --no-cache tini
 
 RUN mkdir -p ~/.config/playactor
 
-# Copy the packaged application tree (.packaged/... -> /app/ps5-mqtt/...).
-COPY .packaged/ /app/ps5-mqtt/
+# The server's dependencies, installed from yarn.lock by `yarn package`. ADD
+# unpacks the tar. Do not run `npm install` here: npm does not read yarn.lock.
+ADD .packaged/node_modules.tar /app/ps5-mqtt/server/
 
-RUN cd /app/ps5-mqtt/server && \
-    npm install --omit=dev --omit=optional
+# Copy the packaged application tree (.packaged/app/... -> /app/ps5-mqtt/...).
+COPY .packaged/app/ /app/ps5-mqtt/
 
 # playactor is invoked as a CLI binary (via shell) by the redux sagas. It's
 # already a dependency, so just put its local bin on PATH instead of
