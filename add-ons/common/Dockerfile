@@ -22,9 +22,10 @@ RUN mkdir -p ~/.config/playactor
 
 RUN mkdir -p /app/ps5-mqtt
 
-# The server's dependencies, installed from yarn.lock by `yarn package`. ADD
-# unpacks the tar. Do not run `npm install` here: npm does not read yarn.lock.
-ADD ps5-mqtt/server/.packaged/node_modules.tar ./app/ps5-mqtt/server/
+# The server's dependencies, installed from yarn.lock by `yarn package`. Do not
+# run `npm install` here: npm does not read yarn.lock. ADD unpacks the tar and,
+# without --chown, keeps the user id of whoever packaged it.
+ADD --chown=0:0 ps5-mqtt/server/.packaged/node_modules.tar ./app/ps5-mqtt/server/
 
 COPY ps5-mqtt/server/.packaged/app/ ./app/ps5-mqtt/
 COPY run.sh ./app/ps5-mqtt/run.sh

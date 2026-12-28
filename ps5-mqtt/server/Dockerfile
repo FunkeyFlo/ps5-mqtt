@@ -22,9 +22,10 @@ RUN apk add --no-cache tini
 
 RUN mkdir -p ~/.config/playactor
 
-# The server's dependencies, installed from yarn.lock by `yarn package`. ADD
-# unpacks the tar. Do not run `npm install` here: npm does not read yarn.lock.
-ADD .packaged/node_modules.tar /app/ps5-mqtt/server/
+# The server's dependencies, installed from yarn.lock by `yarn package`. Do not
+# run `npm install` here: npm does not read yarn.lock. ADD unpacks the tar and,
+# without --chown, keeps the user id of whoever packaged it.
+ADD --chown=0:0 .packaged/node_modules.tar /app/ps5-mqtt/server/
 
 # Copy the packaged application tree (.packaged/app/... -> /app/ps5-mqtt/...).
 COPY .packaged/app/ /app/ps5-mqtt/
