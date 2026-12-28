@@ -85,9 +85,6 @@ describe("unknown set/power payloads (e2e)", () => {
     server = await startServer({
       deviceStatus: "STANDBY",
       deviceCheckInterval: 20,
-      // Checks run one console after another, so a real one on this network
-      // that is slow to answer would hold up the stand-in's.
-      discoveryAddress: "127.0.0.1",
       logger: "@ha:ps5:mqtt",
     })
   })
