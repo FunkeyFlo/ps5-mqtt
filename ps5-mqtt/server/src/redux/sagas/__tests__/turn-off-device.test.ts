@@ -5,7 +5,7 @@ import type { PutEffect } from "redux-saga/effects"
 
 import type { PlayactorClient } from "../../../playactor/client"
 import { PLAYACTOR_CLIENT } from "../../../services"
-import type { ChangePowerModeAction, Device, SwitchStatus } from "../../types"
+import type { ChangePowerModeAction, Device, Ps5Status } from "../../types"
 import { turnOffDevice } from "../turn-off-device"
 
 describe("Turn Off Device saga", () => {
@@ -101,7 +101,7 @@ function makeClient(over: Partial<PlayactorClient> = {}): PlayactorClient {
   }
 }
 
-function action(mode: SwitchStatus): ChangePowerModeAction {
+function action(mode: Ps5Status): ChangePowerModeAction {
   return {
     type: "CHANGE_POWER_MODE",
     payload: { device: makeDevice(), mode },
