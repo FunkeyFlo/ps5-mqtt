@@ -1,3 +1,11 @@
+## 1.9.15 - 2026-12-31
+
+## What’s changed
+## ⬆️ Dependency updates
+
+- chore(deps): bump the home-assistant-builder group across 1 directory with 2 updates @[dependabot[bot]](https://github.com/apps/dependabot) (#750)
+- chore(deps): bump sigstore/cosign-installer from 4.1.2 to 4.1.4 @[dependabot[bot]](https://github.com/apps/dependabot) (#751)
+
 ## 1.9.14 - 2026-12-28
 
 ## What’s changed
